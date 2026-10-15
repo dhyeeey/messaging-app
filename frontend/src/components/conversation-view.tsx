@@ -1,0 +1,815 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Copy,
+  EllipsisVertical,
+  Info,
+  Reply,
+  RotateCw,
+  SendHorizontal,
+  Smile,
+  CircleX,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { EmojiPicker } from "@/components/emoji-picker";
+import { TickMark, tickFor, type Tick } from "@/components/ticks";
+import { Alert, Avatar, IconButton, Menu, Spinner, cn, useDismiss } from "@/components/ui";
+import { chatApi } from "@/lib/api/chat";
+import { errorMessage } from "@/lib/api/client";
+import type { Conversation, Member, Message, UserView } from "@/lib/api/types";
+import { useSession } from "@/lib/auth/session";
+import {
+  conversationTitle,
+  dayLabel,
+  formatClock,
+  messageText,
+  sameDay,
+  senderColor,
+  systemText,
+  systemUserIds,
+} from "@/lib/chat/format";
+import { useMessageWindow } from "@/lib/chat/message-window";
+import { useQuotedMessage } from "@/lib/chat/quotes";
+import { useRealtime } from "@/lib/chat/realtime";
+import { useChatStore, type PendingMessage } from "@/lib/store/chat";
+import { displayName, useUsers } from "@/lib/store/users";
+
+const MAX_BODY_BYTES = 65536;
+const encoder = new TextEncoder();
+
+export function ConversationView({ conversationId }: { conversationId: string }) {
+  const { user } = useSession();
+  const myId = user?.id ?? "";
+  const router = useRouter();
+  const { sendMessage, retry, markRead, catchUp } = useRealtime();
+  const detail = useQuery({
+    queryKey: ["conversation", conversationId],
+    queryFn: () => chatApi.conversation(conversationId),
+  });
+  const allPending = useChatStore((s) => s.pending);
+  const cursors = useChatStore((s) => s.cursors[conversationId]);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+
+  const pending = useMemo(
+    () =>
+      Object.values(allPending)
+        .filter((p) => p.conversationId === conversationId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [allPending, conversationId],
+  );
+
+  const conversation = detail.data?.conversation;
+  const {
+    scroller,
+    messageWindow: held,
+    messages,
+    loading,
+    error: loadError,
+    atLatest,
+    unread,
+    onScroll,
+    retry: retryLoad,
+    jumpToMessage,
+    scrollToLatest,
+    followLatest,
+  } = useMessageWindow({ conversationId, conversation, pendingCount: pending.length, catchUp });
+  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  // Pending messages belong after the newest message; a window scrolled back into history does not show them.
+  const showPending = !held?.hasMoreAfter;
+  const members = useMemo(() => detail.data?.members ?? [], [detail.data]);
+  const users = useUsers([
+    ...members.map((m) => m.userId),
+    ...(conversation?.peerUserId ? [conversation.peerUserId] : []),
+    ...messages.flatMap((m) => (m.type === "SYSTEM" ? [m.senderId, ...systemUserIds(m)] : [m.senderId])),
+  ]);
+
+  useEffect(() => {
+    useChatStore.getState().setActiveConversation(conversationId);
+    return () => useChatStore.getState().setActiveConversation(null);
+  }, [conversationId]);
+
+  // Read up to the newest message the window holds; it moves down as the user scrolls towards the latest.
+  const newestSeq = held?.newestSeq ?? 0;
+  useEffect(() => {
+    if (newestSeq > 0) {
+      markRead(conversationId, newestSeq);
+    }
+  }, [conversationId, newestSeq, markRead]);
+
+  function startReply(message: Message) {
+    setReplyTo(message);
+    composerInput.current?.focus();
+  }
+
+  // Ticks need every other member's cursor; these are only known from receipt.update frames seen this session.
+  const others = members.filter((m) => m.userId !== myId);
+  const readUpTo = others.length ? Math.min(...others.map((m) => cursors?.[m.userId]?.readSeq ?? 0)) : 0;
+  const deliveredUpTo = others.length
+    ? Math.max(readUpTo, Math.min(...others.map((m) => cursors?.[m.userId]?.deliveredSeq ?? 0)))
+    : 0;
+
+  if (detail.error) {
+    return (
+      <div className="flex h-full items-center justify-center bg-app p-6">
+        <Alert>{errorMessage(detail.error)}</Alert>
+      </div>
+    );
+  }
+  if (!conversation) {
+    return (
+      <div className="flex h-full items-center justify-center bg-app text-muted">
+        <Spinner className="size-6" />
+      </div>
+    );
+  }
+
+  const title = conversationTitle(conversation, users);
+  const isGroup = conversation.type !== "DIRECT";
+  const peer = conversation.peerUserId ? users[conversation.peerUserId] : undefined;
+  const subtitle = isGroup
+    ? [
+        ...members.filter((m) => m.userId !== myId).map((m) => displayName(users, m.userId)),
+        ...(members.some((m) => m.userId === myId) ? ["You"] : []),
+      ].join(", ")
+    : peer?.username
+      ? `@${peer.username}`
+      : "Click here for contact info";
+
+  const quoteFor = (id: string | null | undefined, local?: Message) =>
+    id ? (
+      <ReplyQuote
+        conversationId={conversationId}
+        messageId={id}
+        local={byId.get(id) ?? local}
+        myId={myId}
+        users={users}
+        onJump={jumpToMessage}
+      />
+    ) : null;
+
+  return (
+    <div className="relative flex h-full">
+      <section className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
+          <Link
+            href="/chats"
+            aria-label="Back to chats"
+            className="inline-flex size-10 items-center justify-center rounded-full text-fg/80 hover:bg-hover md:hidden"
+          >
+            <ArrowLeft className="size-5" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setInfoOpen(true)}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          >
+            <Avatar name={title} seed={conversation.id} group={isGroup} className="size-10" />
+            <span className="min-w-0">
+              <span className="block truncate text-base font-medium">{title}</span>
+              <span className="block truncate text-xs text-muted">{subtitle}</span>
+            </span>
+          </button>
+          <Menu
+            label="Chat menu"
+            trigger={<EllipsisVertical className="size-5 text-fg/80" />}
+            items={[
+              {
+                label: isGroup ? "Group info" : "Contact info",
+                icon: <Info />,
+                onSelect: () => setInfoOpen(true),
+              },
+              { label: "Close chat", icon: <CircleX />, onSelect: () => router.push("/chats") },
+            ]}
+          />
+        </header>
+
+        <div className="wa-wallpaper relative flex min-h-0 flex-1 flex-col">
+          <div aria-hidden className="wa-doodle pointer-events-none absolute inset-0" />
+          <div className="relative min-h-0 flex-1">
+            <div ref={scroller} onScroll={onScroll} className="wa-scroll h-full overflow-y-auto py-3">
+              {(loading === "before" || (held?.hasMoreBefore && messages.length > 0)) && (
+                <div className="flex justify-center py-2 text-muted">
+                  <Spinner />
+                </div>
+              )}
+              {!held && !loadError && (
+                <div className="flex justify-center p-6 text-muted">
+                  <Spinner className="size-6" />
+                </div>
+              )}
+              {loadError && (
+                <div className="mx-auto flex max-w-md flex-col items-center gap-2 px-4 py-2">
+                  <Alert>{loadError}</Alert>
+                  <button type="button" onClick={retryLoad} className="text-sm font-medium text-primary hover:underline">
+                    Try again
+                  </button>
+                </div>
+              )}
+              {held && !held.hasMoreBefore && !held.hasMoreAfter && messages.length === 0 && pending.length === 0 && (
+                <div className="flex justify-center py-8">
+                  <span className="rounded-lg bg-system px-4 py-2 text-sm text-muted shadow-sm">
+                    No messages yet. Say hello! 👋
+                  </span>
+                </div>
+              )}
+
+              <ol>
+                {messages.map((message, index) => {
+                  const previous = messages[index - 1];
+                  const newDay = !previous || !sameDay(previous.sentAt, message.sentAt);
+                  const firstInRun =
+                    newDay || !previous || previous.senderId !== message.senderId || previous.type === "SYSTEM";
+                  return (
+                    <Fragment key={message.seq}>
+                      {newDay && <DaySeparator label={dayLabel(message.sentAt)} />}
+                      {unread?.seq === message.seq && <UnreadDivider count={unread.count} />}
+                      {message.type === "SYSTEM" ? (
+                        <SystemNote seq={message.seq} text={systemText(message, users)} />
+                      ) : (
+                        <MessageBubble
+                          message={message}
+                          mine={message.senderId === myId}
+                          isGroup={isGroup}
+                          firstInRun={firstInRun}
+                          senderName={displayName(users, message.senderId)}
+                          tick={tickFor(message.seq, deliveredUpTo, readUpTo)}
+                          quote={quoteFor(message.replyToMessageId)}
+                          onReply={() => startReply(message)}
+                        />
+                      )}
+                    </Fragment>
+                  );
+                })}
+                {showPending &&
+                  pending.map((p, index) => (
+                    <PendingBubble
+                      key={p.clientMsgId}
+                      pending={p}
+                      firstInRun={index === 0 && messages[messages.length - 1]?.senderId !== myId}
+                      quote={quoteFor(p.replyToMessageId)}
+                      onRetry={() => retry(p.clientMsgId)}
+                    />
+                  ))}
+              </ol>
+              {loading === "after" || held?.hasMoreAfter ? (
+                <div className="flex justify-center py-2 text-muted">
+                  <Spinner />
+                </div>
+              ) : null}
+            </div>
+            {held && loading === "jump" && (
+              <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center">
+                <span className="rounded-full bg-panel p-2 text-muted shadow-md ring-1 ring-line">
+                  <Spinner />
+                </span>
+              </div>
+            )}
+            {!atLatest && (
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                aria-label="Scroll to newest message"
+                className="absolute bottom-3 right-5 inline-flex size-10 items-center justify-center rounded-full bg-panel text-muted shadow-md ring-1 ring-line hover:text-fg"
+              >
+                <ChevronDown className="size-5" />
+              </button>
+            )}
+          </div>
+
+          <div className="relative px-3 pb-3 pt-1 md:px-[4%]">
+            {conversation.active ? (
+              <Composer
+                inputRef={composerInput}
+                reply={
+                  replyTo && (
+                    <div className="flex items-start gap-2 px-2 pt-2">
+                      <div className="min-w-0 flex-1">{quoteFor(replyTo.id, replyTo)}</div>
+                      <IconButton label="Cancel reply" onClick={() => setReplyTo(null)} className="size-8">
+                        <X className="size-4" />
+                      </IconButton>
+                    </div>
+                  )
+                }
+                onSend={(body) => {
+                  followLatest();
+                  sendMessage(conversationId, body, replyTo?.id);
+                  setReplyTo(null);
+                }}
+              />
+            ) : (
+              <p className="rounded-2xl bg-panel p-4 text-center text-sm text-muted shadow-sm">
+                You can&apos;t send messages to this group because you&apos;re no longer a member.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {infoOpen && (
+        <InfoPanel
+          conversation={conversation}
+          title={title}
+          members={members}
+          users={users}
+          myId={myId}
+          onClose={() => setInfoOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function DaySeparator({ label }: { label: string }) {
+  return (
+    <li className="sticky top-1 z-10 flex justify-center py-2">
+      <span className="rounded-lg bg-system px-3 py-1 text-xs text-muted shadow-sm">{label}</span>
+    </li>
+  );
+}
+
+function UnreadDivider({ count }: { count: number }) {
+  return (
+    <li className="my-2 flex justify-center bg-system/60 py-1.5">
+      <span className="rounded-full bg-panel px-4 py-1 text-xs font-medium text-muted shadow-sm">
+        {count} unread {count === 1 ? "message" : "messages"}
+      </span>
+    </li>
+  );
+}
+
+function SystemNote({ seq, text }: { seq: number; text: string }) {
+  return (
+    <li data-seq={seq} className="flex justify-center px-4 py-1.5">
+      <span className="max-w-md rounded-lg bg-system px-3 py-1.5 text-center text-xs text-muted shadow-sm">{text}</span>
+    </li>
+  );
+}
+
+function ReplyQuote({
+  conversationId,
+  messageId,
+  local,
+  myId,
+  users,
+  onJump,
+}: {
+  conversationId: string;
+  messageId: string;
+  local: Message | undefined;
+  myId: string;
+  users: Record<string, UserView>;
+  onJump: (messageId: string) => void;
+}) {
+  const target = useQuotedMessage(conversationId, messageId, local);
+  if (target === undefined) {
+    return <Quote name="Message" text="Loading…" />;
+  }
+  if (target === null) {
+    return <Quote name="Message" text="This message is not available" />;
+  }
+  const mine = target.senderId === myId;
+  return (
+    <Quote
+      name={mine ? "You" : displayName(users, target.senderId)}
+      color={mine ? "var(--wa-primary)" : senderColor(target.senderId)}
+      text={messageText(target, users)}
+      onClick={() => onJump(messageId)}
+    />
+  );
+}
+
+function Quote({
+  name,
+  color,
+  text,
+  onClick,
+}: {
+  name: string;
+  color?: string | undefined;
+  text: string;
+  onClick?: (() => void) | undefined;
+}) {
+  const accent = color ?? "var(--wa-muted)";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className="block w-full overflow-hidden rounded-md border-l-4 bg-quote px-2 py-1 text-left disabled:cursor-default"
+      style={{ borderColor: accent }}
+    >
+      <span className="block truncate text-xs font-medium" style={{ color: accent }}>
+        {name}
+      </span>
+      <span className="line-clamp-2 text-xs text-muted">{text}</span>
+    </button>
+  );
+}
+
+/** The little triangle on the first bubble of a run. */
+function BubbleTail({ mine }: { mine: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute top-0 h-3 w-2",
+        mine
+          ? "-right-2 bg-bubble-out [clip-path:polygon(0_0,100%_0,0_100%)]"
+          : "-left-2 bg-bubble-in [clip-path:polygon(0_0,100%_0,100%_100%)]",
+      )}
+    />
+  );
+}
+
+function BubbleRow({
+  seq,
+  mine,
+  firstInRun,
+  avatar,
+  children,
+}: {
+  seq?: number;
+  mine: boolean;
+  firstInRun: boolean;
+  avatar?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      data-seq={seq}
+      className={cn("flex px-[3%] md:px-[6%]", mine ? "justify-end" : "justify-start", firstInRun ? "mt-2.5" : "mt-0.5")}
+    >
+      {avatar}
+      {children}
+    </li>
+  );
+}
+
+const BUBBLE =
+  "group relative max-w-[85%] rounded-lg px-2 pb-1.5 pt-1.5 text-[14.5px] leading-[19px] text-fg shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] md:max-w-[65%]";
+
+function MessageBubble({
+  message,
+  mine,
+  isGroup,
+  firstInRun,
+  senderName,
+  tick,
+  quote,
+  onReply,
+}: {
+  message: Message;
+  mine: boolean;
+  isGroup: boolean;
+  firstInRun: boolean;
+  senderName: string;
+  tick: Tick;
+  quote: ReactNode;
+  onReply: () => void;
+}) {
+  const showSender = isGroup && !mine && firstInRun;
+  const deleted = Boolean(message.deletedAt);
+  const text = messageText(message, {});
+  const avatar =
+    isGroup && !mine ? (
+      firstInRun ? (
+        <Avatar name={senderName} seed={message.senderId} className="mr-2 size-7 text-[11px]" />
+      ) : (
+        <span className="mr-2 w-7 shrink-0" />
+      )
+    ) : undefined;
+
+  return (
+    <BubbleRow seq={message.seq} mine={mine} firstInRun={firstInRun} avatar={avatar}>
+      <div
+        className={cn(
+          BUBBLE,
+          mine ? "bg-bubble-out" : "bg-bubble-in",
+          firstInRun && (mine ? "rounded-tr-none" : "rounded-tl-none"),
+        )}
+      >
+        {firstInRun && <BubbleTail mine={mine} />}
+        {!deleted && <BubbleActions mine={mine} text={message.body ?? ""} onReply={onReply} />}
+        {showSender && (
+          <div className="mb-0.5 truncate text-[13px] font-medium" style={{ color: senderColor(message.senderId) }}>
+            {senderName}
+          </div>
+        )}
+        {quote && <div className="mb-1">{quote}</div>}
+        <div className={cn("whitespace-pre-wrap break-words", deleted && "italic text-muted")}>
+          {text}
+          {/* Reserves room so the last line never runs under the time. */}
+          <span aria-hidden className={cn("inline-block", mine ? "w-[72px]" : "w-[52px]", message.editedAt && "!w-[110px]")} />
+        </div>
+        <span className="absolute bottom-1 right-2 flex items-center gap-1 text-[11px] leading-none text-muted">
+          {message.editedAt && !deleted && <span>Edited</span>}
+          {formatClock(message.sentAt)}
+          {mine && <TickMark tick={tick} />}
+        </span>
+      </div>
+    </BubbleRow>
+  );
+}
+
+function BubbleActions({ mine, text, onReply }: { mine: boolean; text: string; onReply: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useDismiss(open, root, () => setOpen(false));
+  return (
+    <div ref={root} className="absolute right-1 top-1 z-10">
+      <button
+        type="button"
+        aria-label="Message options"
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          "rounded-full p-0.5 text-muted opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100",
+          mine ? "bg-bubble-out" : "bg-bubble-in",
+          open && "opacity-100",
+        )}
+      >
+        <ChevronDown className="size-4" />
+      </button>
+      {open && (
+        <ul role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-36 rounded-xl bg-panel py-2 shadow-lg ring-1 ring-line">
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onReply();
+              }}
+              className="flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-hover"
+            >
+              <Reply className="size-4 text-muted" /> Reply
+            </button>
+          </li>
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void navigator.clipboard?.writeText(text);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-hover"
+            >
+              <Copy className="size-4 text-muted" /> Copy
+            </button>
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function PendingBubble({
+  pending,
+  firstInRun,
+  quote,
+  onRetry,
+}: {
+  pending: PendingMessage;
+  firstInRun: boolean;
+  quote: ReactNode;
+  onRetry: () => void;
+}) {
+  const failed = pending.status === "failed";
+  return (
+    <BubbleRow mine firstInRun={firstInRun}>
+      <div className={cn(BUBBLE, "bg-bubble-out", firstInRun && "rounded-tr-none", failed && "ring-1 ring-red-400")}>
+        {firstInRun && <BubbleTail mine />}
+        {quote && <div className="mb-1">{quote}</div>}
+        <div className="whitespace-pre-wrap break-words">
+          {pending.body}
+          <span aria-hidden className="inline-block w-[72px]" />
+        </div>
+        <span className="absolute bottom-1 right-2 flex items-center gap-1 text-[11px] leading-none text-muted">
+          {formatClock(pending.createdAt)}
+          <TickMark tick="pending" />
+        </span>
+        {failed && (
+          <div className="mt-1 flex items-center justify-end gap-2 border-t border-red-300/50 pt-1 text-xs">
+            <span className="text-red-600 dark:text-red-400">{pending.error ?? "Not sent"}</span>
+            {pending.retryable !== false && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                <RotateCw className="size-3" /> Retry
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </BubbleRow>
+  );
+}
+
+function Composer({
+  inputRef,
+  reply,
+  onSend,
+}: {
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  reply: ReactNode;
+  onSend: (body: string) => void;
+}) {
+  const [body, setBody] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const emojiRoot = useRef<HTMLDivElement>(null);
+  useDismiss(emojiOpen, emojiRoot, () => setEmojiOpen(false));
+  const tooLong = encoder.encode(body).length > MAX_BODY_BYTES;
+  const canSend = body.trim().length > 0 && !tooLong;
+
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    }
+  }, [body, inputRef]);
+
+  function submit() {
+    const trimmed = body.trim();
+    if (!trimmed || tooLong) {
+      return;
+    }
+    onSend(trimmed);
+    setBody("");
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  function insertEmoji(emoji: string) {
+    const el = inputRef.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    setBody(body.slice(0, start) + emoji + body.slice(end));
+    requestAnimationFrame(() => {
+      if (el) {
+        el.focus();
+        el.setSelectionRange(start + emoji.length, start + emoji.length);
+      }
+    });
+  }
+
+  return (
+    <form
+      className={cn("rounded-[26px] bg-panel shadow-sm ring-1 ring-line", tooLong && "ring-red-400")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      {reply}
+      <div className="flex items-end gap-1 px-2 py-1.5">
+        <div ref={emojiRoot} className="relative">
+          <IconButton label="Emoji" onClick={() => setEmojiOpen((v) => !v)} className={cn(emojiOpen && "text-primary")}>
+            <Smile className="size-6" />
+          </IconButton>
+          {emojiOpen && (
+            <div className="absolute bottom-full left-0 z-30 mb-3">
+              <EmojiPicker onPick={insertEmoji} />
+            </div>
+          )}
+        </div>
+        <textarea
+          ref={inputRef}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={onKeyDown}
+          rows={1}
+          placeholder="Type a message"
+          aria-label="Message"
+          className="wa-scroll max-h-40 min-h-10 flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] leading-5 text-fg placeholder:text-muted focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!canSend}
+          aria-label="Send"
+          title={tooLong ? "Message is too long" : "Send"}
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg transition-opacity disabled:opacity-40"
+        >
+          <SendHorizontal className="size-5" />
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const ROLE_ORDER: Record<string, number> = { OWNER: 0, ADMIN: 1 };
+
+function InfoPanel({
+  conversation,
+  title,
+  members,
+  users,
+  myId,
+  onClose,
+}: {
+  conversation: Conversation;
+  title: string;
+  members: Member[];
+  users: Record<string, UserView>;
+  myId: string;
+  onClose: () => void;
+}) {
+  const isGroup = conversation.type !== "DIRECT";
+  const peer = conversation.peerUserId ? users[conversation.peerUserId] : undefined;
+  const sorted = [...members].sort((a, b) => {
+    if (a.userId === myId || b.userId === myId) {
+      return a.userId === myId ? -1 : 1;
+    }
+    const byRole = (ROLE_ORDER[a.role] ?? 2) - (ROLE_ORDER[b.role] ?? 2);
+    return byRole || displayName(users, a.userId).localeCompare(displayName(users, b.userId));
+  });
+
+  return (
+    <aside className="absolute inset-0 z-20 flex flex-col bg-panel lg:static lg:w-[380px] lg:shrink-0 lg:border-l lg:border-line">
+      <header className="flex h-16 shrink-0 items-center gap-4 px-3">
+        <IconButton label="Close" onClick={onClose}>
+          <X className="size-5" />
+        </IconButton>
+        <h2 className="text-base font-medium">{isGroup ? "Group info" : "Contact info"}</h2>
+      </header>
+      <div className="wa-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="flex flex-col items-center gap-1 border-b-8 border-app px-6 pb-6 pt-4 text-center">
+          <Avatar name={title} seed={conversation.id} group={isGroup} className="mb-3 size-36 text-5xl" />
+          <h3 className="text-2xl">{title}</h3>
+          <p className="text-sm text-muted">
+            {isGroup ? (
+              <>
+                Group · <span className="text-primary">{members.length} members</span>
+              </>
+            ) : peer?.username ? (
+              `@${peer.username}`
+            ) : null}
+          </p>
+        </div>
+        {isGroup ? (
+          <section className="py-3">
+            <h4 className="px-6 pb-2 text-sm text-muted">{members.length} members</h4>
+            <ul>
+              {sorted.map((member) => {
+                const user = users[member.userId];
+                const me = member.userId === myId;
+                return (
+                  <li key={member.userId} className="flex items-center gap-3 px-6 py-2.5 hover:bg-hover">
+                    <Avatar name={displayName(users, member.userId)} seed={member.userId} className="size-10 text-sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate">{me ? "You" : displayName(users, member.userId)}</div>
+                      {user?.username && <div className="truncate text-xs text-muted">@{user.username}</div>}
+                    </div>
+                    {(member.role === "OWNER" || member.role === "ADMIN") && (
+                      <span className="shrink-0 rounded-md bg-chip px-2 py-0.5 text-[11px] font-medium text-chip-fg">
+                        Group admin
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : (
+          <section className="space-y-4 px-6 py-5 text-sm">
+            <div>
+              <div className="text-muted">Name</div>
+              <div>{peer?.displayName ?? "…"}</div>
+            </div>
+            {peer?.username && (
+              <div>
+                <div className="text-muted">Username</div>
+                <div>@{peer.username}</div>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </aside>
+  );
+}

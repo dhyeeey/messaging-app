@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:msg.new:v1",
+  "title": "msg.new (server -> client) payload",
+  "description": "d of msg.new: a stored message, in the same shape as a message returned by GET /conversations/{id}/messages. Sent to every member's connections and to the sender's other connections. If seq skips ahead of the client's last known seq, the client fills the gap with REST.",
+  "type": "object",
+  "required": ["id", "conversationId", "seq", "modSeq", "senderId", "clientMsgId", "type", "sentAt"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "conversationId": { "type": "string", "format": "uuid" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "modSeq": { "type": "integer", "minimum": 1 },
+    "senderId": { "type": "string", "format": "uuid" },
+    "clientMsgId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "enum": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "FILE", "SYSTEM"] },
+    "body": { "type": ["string", "null"] },
+    "payload": { "type": ["object", "null"] },
+    "replyToMessageId": { "type": ["string", "null"], "format": "uuid" },
+    "forwardedFromConversationId": { "type": ["string", "null"], "format": "uuid" },
+    "forwardedFromMessageId": { "type": ["string", "null"], "format": "uuid" },
+    "sentAt": { "type": "string", "format": "date-time" },
+    "editedAt": { "type": ["string", "null"], "format": "date-time" },
+    "deletedAt": { "type": ["string", "null"], "format": "date-time" }
+  }
+}

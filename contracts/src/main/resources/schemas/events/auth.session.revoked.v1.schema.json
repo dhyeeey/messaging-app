@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:events:auth.session.revoked:v1",
+  "title": "auth.session.revoked",
+  "description": "One or more device sessions of a user were revoked (logout, logout-all, password reset, refresh-token reuse, device limit). Kafka key: userId. Delivered at least once.",
+  "type": "object",
+  "required": ["eventId", "userId", "sessionIds", "reason", "occurredAt"],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "userId": { "type": "string", "format": "uuid" },
+    "sessionIds": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "format": "uuid" }
+    },
+    "reason": {
+      "type": "string",
+      "enum": ["LOGOUT", "LOGOUT_ALL", "SESSION_REVOKED", "PASSWORD_RESET", "REFRESH_TOKEN_REUSE", "DEVICE_REPLACED", "DEVICE_LIMIT"]
+    },
+    "occurredAt": { "type": "string", "format": "date-time" }
+  }
+}

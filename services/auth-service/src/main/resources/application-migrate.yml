@@ -1,0 +1,9 @@
+spring:
+  main:
+    web-application-type: none
+  liquibase:
+    enabled: true
+
+messaging:
+  outbox:
+    enabled: false

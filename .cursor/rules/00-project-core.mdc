@@ -1,0 +1,8 @@
+---
+description: Core rules for every task in this repository
+alwaysApply: true
+---
+- Follow `AGENTS.md`. Treat the docs it points to as guidance, not law: propose better alternatives with trade-offs, never deviate silently, and record agreed changes in the decision log.
+- NEVER run builds, tests, containers, package managers or any long-running command. The owner runs everything; finish each task by printing the exact commands the owner should run.
+- Only change files inside the scope of the current task.
+- Look up current dependency versions and official docs before relying on any API.

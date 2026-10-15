@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:kafka:chat.messages.inbound:v1",
+  "title": "chat.messages.inbound record value",
+  "description": "Written by ws-gateway for a msg.send frame; consumed by chat-service (worker). Kafka key: conversationId. Headers (UTF-8 strings): userId, deviceId, gatewayId, connId, traceId. The sender is taken from the userId header, never from the value. Delivered at least once; the worker deduplicates on (conversationId, userId, clientMsgId).",
+  "type": "object",
+  "required": ["op", "frameId", "clientMsgId", "conversationId", "type"],
+  "additionalProperties": false,
+  "properties": {
+    "op": { "type": "string", "enum": ["msg.send"] },
+    "frameId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "id of the client frame, echoed in msg.ack / error." },
+    "clientMsgId": { "type": "string", "format": "uuid" },
+    "conversationId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "enum": ["TEXT"], "description": "Only TEXT in the POC; media types come with uploads." },
+    "body": { "type": "string", "description": "Required for TEXT; at most 65536 UTF-8 bytes." },
+    "replyToMessageId": { "type": "string", "format": "uuid" },
+    "uploadIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "description": "Not supported yet; a non-empty list is rejected with UNSUPPORTED_TYPE." }
+  }
+}

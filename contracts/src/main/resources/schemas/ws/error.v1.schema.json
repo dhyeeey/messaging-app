@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:error:v1",
+  "title": "error (server -> client) payload",
+  "description": "d of an error frame. For a rejected msg.send it carries frameId and clientMsgId; the client must not retry with the same content (the rejection is final).",
+  "type": "object",
+  "required": ["code"],
+  "additionalProperties": false,
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": ["NOT_A_MEMBER", "INVALID_MESSAGE", "INVALID_REPLY", "UNSUPPORTED_TYPE", "UNAVAILABLE"]
+    },
+    "message": { "type": "string" },
+    "frameId": { "type": "string" },
+    "clientMsgId": { "type": "string", "format": "uuid" },
+    "conversationId": { "type": "string", "format": "uuid" }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:msg.ack:v1",
+  "title": "msg.ack (server -> client) payload",
+  "description": "d of msg.ack, sent only to the connection that sent the msg.send. The message is stored; seq is its final position.",
+  "type": "object",
+  "required": ["frameId", "clientMsgId", "conversationId", "messageId", "seq", "sentAt"],
+  "additionalProperties": false,
+  "properties": {
+    "frameId": { "type": "string", "description": "id of the msg.send frame being acknowledged." },
+    "clientMsgId": { "type": "string", "format": "uuid" },
+    "conversationId": { "type": "string", "format": "uuid" },
+    "messageId": { "type": "string", "format": "uuid" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "sentAt": { "type": "string", "format": "date-time" }
+  }
+}

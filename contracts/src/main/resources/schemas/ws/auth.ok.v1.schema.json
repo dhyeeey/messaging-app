@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:auth.ok:v1",
+  "title": "auth.ok (server -> client) payload",
+  "description": "d of the first frame on every socket, sent right after the ticket handshake succeeded (D48). connId identifies this socket; the gateway uses it to route acks and to skip the sender's own connection.",
+  "type": "object",
+  "required": ["userId", "deviceId", "connId"],
+  "additionalProperties": false,
+  "properties": {
+    "userId": { "type": "string", "format": "uuid" },
+    "deviceId": { "type": "string" },
+    "connId": { "type": "string" }
+  }
+}

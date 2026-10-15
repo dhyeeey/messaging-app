@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:delivery:gateway-delivery:v1",
+  "title": "Gateway delivery",
+  "description": "Published by chat-service (worker) with SPUBLISH on the sharded channel gw:{gatewayId}. The gateway writes frame to each listed local connection that is still open and ignores unknown connIds. Fire-and-forget: Postgres plus REST sync is the durable path.",
+  "type": "object",
+  "required": ["connIds", "frame"],
+  "additionalProperties": false,
+  "properties": {
+    "connIds": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "frame": { "$ref": "urn:messaging:schemas:ws:envelope:v1" }
+  }
+}

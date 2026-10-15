@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:messages:system-payload:v1",
+  "title": "System message payload",
+  "description": "payload of a message with type SYSTEM. Written by chat-service for membership and group changes; it takes a seq like any message so offline members see it in history and sync. senderId of the message equals actorId.",
+  "type": "object",
+  "required": ["event", "actorId"],
+  "additionalProperties": false,
+  "properties": {
+    "event": {
+      "type": "string",
+      "enum": ["GROUP_CREATED", "TITLE_CHANGED", "MEMBERS_ADDED", "MEMBER_REMOVED", "MEMBER_LEFT"]
+    },
+    "actorId": { "type": "string", "format": "uuid", "description": "User who made the change." },
+    "userIds": {
+      "type": "array",
+      "description": "Affected users: initial members (GROUP_CREATED), added users (MEMBERS_ADDED), the removed user (MEMBER_REMOVED).",
+      "items": { "type": "string", "format": "uuid" }
+    },
+    "title": { "type": "string", "description": "Group title (GROUP_CREATED, TITLE_CHANGED)." },
+    "newOwnerId": { "type": "string", "format": "uuid", "description": "Set on MEMBER_LEFT when the owner left and ownership moved." }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:receipt:v1",
+  "title": "receipt.delivered / receipt.read (client -> server) payload",
+  "description": "d of receipt.delivered and receipt.read: everything up to seq was delivered to / read by this user. Reading implies delivery. Cursors only move forward; no reply is sent unless a cursor moved.",
+  "type": "object",
+  "required": ["conversationId", "seq"],
+  "additionalProperties": false,
+  "properties": {
+    "conversationId": { "type": "string", "format": "uuid" },
+    "seq": { "type": "integer", "minimum": 1 }
+  }
+}

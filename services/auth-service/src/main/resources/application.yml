@@ -1,0 +1,116 @@
+spring:
+  application:
+    name: auth-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:54321/messaging}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: identity
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        type:
+          json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
+  liquibase:
+    enabled: false
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    default-schema: identity
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+  mail:
+    # Only used when messaging.auth.email.delivery=smtp.
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:false}
+      "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS:false}
+      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS:false}
+      # JavaMail waits forever by default.
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 3000
+      "[mail.smtp.writetimeout]": 5000
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
+messaging:
+  kafka:
+    topics:
+      revocation-partitions: ${KAFKA_REVOCATION_PARTITIONS:6}
+      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+  outbox:
+    enabled: true
+    table: identity.outbox_events
+  security:
+    issuer: ${AUTH_ISSUER:messaging-auth}
+  auth:
+    issuer: ${AUTH_ISSUER:messaging-auth}
+    access-token-ttl: 10m
+    refresh-token-ttl: 60d
+    refresh-grace: 10s
+    max-devices: 10
+    ws-ticket-ttl: 30s
+    default-phone-region: ${DEFAULT_PHONE_REGION:IN}
+    password-hashing-threads: ${PASSWORD_HASHING_THREADS:0}
+    email:
+      # log = write emails (including codes) to the log, local development only; smtp = send through spring.mail
+      delivery: ${AUTH_EMAIL_DELIVERY:log}
+      from: ${MAIL_FROM:Messaging <no-reply@messaging.local>}
+    sms:
+      # disabled = no SMS provider yet: phone sign-up and phone verification are rejected; log = local development
+      delivery: ${AUTH_SMS_DELIVERY:disabled}
+    jwt:
+      private-key-path: ${JWT_PRIVATE_KEY_PATH:}
+      public-key-path: ${JWT_PUBLIC_KEY_PATH:}
+    otp:
+      hmac-secret: ${OTP_HMAC_SECRET:}
+      ttl: 10m
+      max-attempts: 5
+    cookie:
+      name: refresh_token
+      path: /auth
+      secure: ${AUTH_COOKIE_SECURE:true}
+
+server:
+  port: ${PORT:8081}
+  shutdown: graceful
+  # Trust X-Forwarded-* only from internal proxies (Tomcat RemoteIpValve defaults), so the scheme and client IP
+  # behind the ingress are correct.
+  forward-headers-strategy: native
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    # An unreachable SMTP server only delays verification emails; it must not take the service out of rotation.
+    mail:
+      enabled: false
+
+# Console logs are plain text by default; deployments set LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs for JSON.

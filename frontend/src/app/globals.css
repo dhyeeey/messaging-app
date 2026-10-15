@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `dark` class on <html> (set before paint by the script in app/layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --wa-app: #f7f5f3;
+  --wa-panel: #ffffff;
+  --wa-surface: #f0f2f5;
+  --wa-hover: #f5f6f6;
+  --wa-active: #f0f2f5;
+  --wa-line: #e9edef;
+  --wa-fg: #111b21;
+  --wa-muted: #667781;
+  --wa-primary: #1daa61;
+  --wa-primary-strong: #178f51;
+  --wa-primary-fg: #ffffff;
+  --wa-chip: #d9fdd3;
+  --wa-chip-fg: #15603e;
+  --wa-bubble-in: #ffffff;
+  --wa-bubble-out: #d9fdd3;
+  --wa-quote: rgb(11 20 26 / 0.05);
+  --wa-system: #ffffff;
+  --wa-tick: #53bdeb;
+  --wa-chat: #efeae2;
+  --wa-doodle: rgb(0 0 0 / 0.06);
+  --wa-banner: #1daa61;
+}
+
+.dark {
+  --wa-app: #161717;
+  --wa-panel: #111b21;
+  --wa-surface: #202c33;
+  --wa-hover: #202c33;
+  --wa-active: #2a3942;
+  --wa-line: #222d34;
+  --wa-fg: #e9edef;
+  --wa-muted: #8696a0;
+  --wa-primary: #21c063;
+  --wa-primary-strong: #1daa61;
+  --wa-primary-fg: #0b141a;
+  --wa-chip: #103529;
+  --wa-chip-fg: #d9fdd3;
+  --wa-bubble-in: #202c33;
+  --wa-bubble-out: #005c4b;
+  --wa-quote: rgb(255 255 255 / 0.06);
+  --wa-system: #182229;
+  --wa-tick: #53bdeb;
+  --wa-chat: #0b141a;
+  --wa-doodle: rgb(255 255 255 / 0.04);
+  --wa-banner: #103529;
+}
+
+@theme inline {
+  --color-app: var(--wa-app);
+  --color-panel: var(--wa-panel);
+  --color-surface: var(--wa-surface);
+  --color-hover: var(--wa-hover);
+  --color-active: var(--wa-active);
+  --color-line: var(--wa-line);
+  --color-fg: var(--wa-fg);
+  --color-muted: var(--wa-muted);
+  --color-primary: var(--wa-primary);
+  --color-primary-strong: var(--wa-primary-strong);
+  --color-primary-fg: var(--wa-primary-fg);
+  --color-chip: var(--wa-chip);
+  --color-chip-fg: var(--wa-chip-fg);
+  --color-bubble-in: var(--wa-bubble-in);
+  --color-bubble-out: var(--wa-bubble-out);
+  --color-quote: var(--wa-quote);
+  --color-system: var(--wa-system);
+  --color-tick: var(--wa-tick);
+  --color-chat: var(--wa-chat);
+  --color-banner: var(--wa-banner);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-app text-fg antialiased;
+}
+
+/* Chat background: a flat color plus a faint doodle layer (an element with this class, drawn by the mask). */
+.wa-doodle {
+  background-color: var(--wa-doodle);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 22h22a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H28l-8 6v-6h-2a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z'/%3E%3Ccircle cx='112' cy='30' r='10'/%3E%3Cpath d='M107 28h.01M117 28h.01M107 34q5 4 10 0'/%3E%3Cpath d='M70 80l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M130 100c-4-6-14-4-14 4 0 7 14 14 14 14s14-7 14-14c0-8-10-10-14-4z'/%3E%3Cpath d='M22 112l14 22M36 112l-14 22'/%3E%3Ccircle cx='80' cy='140' r='4'/%3E%3Cpath d='M96 54h20M106 44v20'/%3E%3C/svg%3E");
+  mask-size: 160px 160px;
+}
+
+/* Thin scrollbars like WhatsApp Web. */
+.wa-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--wa-muted) 40%, transparent) transparent;
+}

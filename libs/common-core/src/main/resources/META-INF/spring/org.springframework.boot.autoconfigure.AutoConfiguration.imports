@@ -1,0 +1,2 @@
+com.messaging.common.core.config.CommonCoreAutoConfiguration
+com.messaging.common.core.config.ValkeyClientAutoConfiguration

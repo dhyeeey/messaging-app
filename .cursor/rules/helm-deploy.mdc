@@ -1,0 +1,12 @@
+---
+description: Rules for Helm charts and local infrastructure files
+globs: deploy/helm/**,deploy/docker-compose/**
+alwaysApply: false
+---
+- One Helm chart per service plus an umbrella chart. `chat-service` defines two Deployments (`chat-api`, `chat-worker`) from one image, selected by `SPRING_PROFILES_ACTIVE`.
+- Every workload: probes, requests/limits, graceful termination, PodDisruptionBudget, NetworkPolicy, non-root.
+- Secrets via External Secrets / Kubernetes Secrets; no secrets in values files.
+- ws-gateway: long WebSocket ingress timeouts, connection-count metric for scaling. chat-worker: KEDA on Kafka lag.
+- Services: `auth-service`, `chat-service` (`chat-api` + `chat-worker`), `ws-gateway`. Each schema-owning service also gets a pre-upgrade Job running its image with profile `migrate`.
+- Local compose: Postgres, Kafka (single node, auto-create off), Kafka UI, Valkey; ports bound to `127.0.0.1`; credentials only via `--env-file .env.dev`. No topic-creation container: services create their topics at startup.
+- Do not run helm, kubectl or docker; just write the files.

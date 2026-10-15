@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.messaging</groupId>
+    <artifactId>messaging-app</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>messaging-app (aggregator)</name>
+
+    <modules>
+        <module>platform-bom</module>
+        <module>contracts</module>
+        <module>libs/common-core</module>
+        <module>libs/common-web</module>
+        <module>libs/common-security</module>
+        <module>libs/common-kafka</module>
+        <module>libs/presence</module>
+        <module>libs/common-outbox</module>
+        <module>services/auth-service</module>
+        <module>services/chat-service</module>
+        <module>services/ws-gateway</module>
+    </modules>
+</project>

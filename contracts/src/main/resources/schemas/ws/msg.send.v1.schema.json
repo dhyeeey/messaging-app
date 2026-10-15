@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:msg.send:v1",
+  "title": "msg.send (client -> server) payload",
+  "description": "d of a msg.send frame. Retry with the same clientMsgId until msg.ack or error arrives; duplicates are acked again, never stored twice.",
+  "type": "object",
+  "required": ["clientMsgId", "conversationId", "type", "body"],
+  "additionalProperties": false,
+  "properties": {
+    "clientMsgId": { "type": "string", "format": "uuid" },
+    "conversationId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "enum": ["TEXT"] },
+    "body": { "type": "string", "minLength": 1, "description": "At most 65536 UTF-8 bytes." },
+    "replyToMessageId": { "type": "string", "format": "uuid" }
+  }
+}

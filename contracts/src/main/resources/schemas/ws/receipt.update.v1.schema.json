@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:receipt.update:v1",
+  "title": "receipt.update (server -> client) payload",
+  "description": "d of receipt.update: a member's cursors after a change. Sent to all active members' connections, including the member's own other devices (to clear unread counts).",
+  "type": "object",
+  "required": ["conversationId", "userId", "deliveredSeq", "readSeq"],
+  "additionalProperties": false,
+  "properties": {
+    "conversationId": { "type": "string", "format": "uuid" },
+    "userId": { "type": "string", "format": "uuid" },
+    "deliveredSeq": { "type": "integer", "minimum": 0 },
+    "readSeq": { "type": "integer", "minimum": 0 }
+  }
+}

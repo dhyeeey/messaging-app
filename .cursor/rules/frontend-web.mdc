@@ -1,0 +1,13 @@
+---
+description: Rules for the Next.js web client
+globs: web/**
+alwaysApply: false
+---
+- Next.js App Router + React + TypeScript 7. Node.js 24 LTS for dev, build and production; pnpm 12 as package manager (D53).
+- All IDs are strings. Never parse them as numbers.
+- One WebSocket per browser (SharedWorker, fallback BroadcastChannel leader election). Reconnect with exponential backoff + full jitter, then `sync.request`.
+- Access token only in memory; refresh token only in the HttpOnly cookie. Single-flight refresh.
+- Optimistic send keyed by `clientMsgId`; retry queue persisted in IndexedDB.
+- Message list virtualized; detect gaps by `seq`.
+- Keep message bodies opaque in the client store (E2EE may come later).
+- Do not write tests for now (testing is deferred).

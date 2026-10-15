@@ -1,0 +1,16 @@
+# Worker serves actuator only; a separate port lets api and worker run side by side locally.
+server:
+  port: ${PORT:8092}
+
+spring:
+  kafka:
+    consumer:
+      group-id: chat-worker
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      isolation-level: read-committed
+    listener:
+      # Offsets are committed per record, after the listener (and its DB transaction) returned.
+      ack-mode: record
+      # Consumer threads per listener; partitions are spread across them (and across worker pods).
+      concurrency: ${WORKER_CONCURRENCY:4}
