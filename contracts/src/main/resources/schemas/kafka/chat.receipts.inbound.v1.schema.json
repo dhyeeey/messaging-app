@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:messaging:schemas:kafka:chat.receipts.inbound:v1",
   "title": "chat.receipts.inbound record value",
-  "description": "Written by ws-gateway for receipt.delivered / receipt.read frames; consumed by chat-service (worker). Kafka key: conversationId. Same headers as chat.messages.inbound. The cursor only moves forward and is clamped to the member's visible range.",
+  "description": "Written by ws-gateway for receipt.delivered / receipt.read frames; consumed by processing-service. Kafka key: conversationId. Same headers as chat.messages.inbound. The cursor only moves forward and is clamped to the member's visible range.",
   "type": "object",
   "required": ["op", "conversationId", "seq"],
   "additionalProperties": false,

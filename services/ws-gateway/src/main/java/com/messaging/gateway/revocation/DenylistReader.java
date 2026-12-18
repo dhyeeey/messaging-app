@@ -7,7 +7,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads the session denylist {@code auth:deny:{sid}} that auth-service writes on logout and revocation.
+ * Reads the session denylist {@code auth:deny:{sid}} that processing-service writes on logout and revocation.
  * Fail-open like the HTTP services: a Valkey outage must not lock everyone out, and open sockets of revoked
  * sessions are still closed by {@link SessionRevokedListener}.
  */

@@ -12,12 +12,29 @@ spec:
   cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
   minReplicaCount: {{ .Values.keda.minReplicaCount }}
   maxReplicaCount: {{ .Values.keda.maxReplicaCount }}
+  {{- with .Values.keda.scaleDownStabilizationSeconds }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: {{ . }}
+  {{- end }}
   triggers:
     {{- if .Values.keda.cpu.enabled }}
     - type: cpu
       metricType: Utilization
       metadata:
         value: {{ .Values.keda.cpu.value | quote }}
+    {{- end }}
+    {{- with .Values.keda.httpRate }}
+    {{- if .enabled }}
+    - type: prometheus
+      metadata:
+        serverAddress: {{ .serverAddress | quote }}
+        metricName: processing_http_requests_per_second
+        query: {{ .query | quote }}
+        threshold: {{ .threshold | quote }}
+    {{- end }}
     {{- end }}
     {{- with .Values.keda.triggers }}
     {{- toYaml . | nindent 4 }}

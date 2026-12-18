@@ -1,8 +1,10 @@
 package com.messaging.presence;
 
+import io.lettuce.core.codec.ByteArrayCodec;
+import io.lettuce.core.output.IntegerOutput;
 import java.nio.charset.StandardCharsets;
-import org.springframework.data.redis.core.RedisCallback;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.lettuce.LettuceConnection;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -14,10 +16,10 @@ public class ValkeyDeliveryTransport implements DeliveryTransport {
 
     private static final String SPUBLISH = "SPUBLISH";
 
-    private final StringRedisTemplate redis;
+    private final RedisConnectionFactory redis;
     private final JsonMapper json;
 
-    public ValkeyDeliveryTransport(StringRedisTemplate redis, JsonMapper json) {
+    public ValkeyDeliveryTransport(RedisConnectionFactory redis, JsonMapper json) {
         this.redis = redis;
         this.json = json;
     }
@@ -26,6 +28,11 @@ public class ValkeyDeliveryTransport implements DeliveryTransport {
     public void publish(String gatewayId, GatewayDelivery delivery) {
         byte[] channel = DeliveryTransport.channel(gatewayId).getBytes(StandardCharsets.UTF_8);
         byte[] payload = json.writeValueAsBytes(delivery);
-        redis.execute((RedisCallback<Object>) connection -> connection.execute(SPUBLISH, channel, payload));
+        // SPUBLISH returns a subscriber count. Lettuce's default raw command decoder expects bytes
+        // and can report an error even though the gateway already received the message.
+        try (var connection = redis.getConnection()) {
+            ((LettuceConnection) connection).execute(SPUBLISH, new IntegerOutput<>(ByteArrayCodec.INSTANCE),
+                    channel, payload);
+        }
     }
 }

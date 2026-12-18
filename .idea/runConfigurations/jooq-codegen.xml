@@ -36,7 +36,7 @@
             <list />
           </option>
           <option name="resolveToWorkspace" value="false" />
-          <option name="workingDirPath" value="$PROJECT_DIR$/services/chat-service" />
+          <option name="workingDirPath" value="$PROJECT_DIR$/services/processing-service" />
         </MavenRunnerParameters>
       </option>
     </MavenSettings>

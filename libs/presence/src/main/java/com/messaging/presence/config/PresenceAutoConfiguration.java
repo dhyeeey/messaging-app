@@ -10,6 +10,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -25,7 +26,7 @@ public class PresenceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public DeliveryTransport deliveryTransport(StringRedisTemplate redis, JsonMapper json) {
+    public DeliveryTransport deliveryTransport(RedisConnectionFactory redis, JsonMapper json) {
         return new ValkeyDeliveryTransport(redis, json);
     }
 }

@@ -27,30 +27,30 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: auth-service
+                name: processing-service
                 port:
                   number: 8081
           - path: /users
             pathType: Prefix
             backend:
               service:
-                name: auth-service
+                name: processing-service
                 port:
                   number: 8081
           - path: /conversations
             pathType: Prefix
             backend:
               service:
-                name: chat-api
+                name: processing-service
                 port:
-                  number: 8082
+                  number: 8081
           - path: /sync
             pathType: Prefix
             backend:
               service:
-                name: chat-api
+                name: processing-service
                 port:
-                  number: 8082
+                  number: 8081
           - path: /ws
             pathType: Prefix
             backend:

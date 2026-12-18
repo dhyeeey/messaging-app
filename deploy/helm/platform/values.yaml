@@ -13,20 +13,60 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
 
-auth-service:
-  fullnameOverride: auth-service
+processing-service:
+  fullnameOverride: processing-service
+
   image:
-    repository: messaging/auth-service
+    repository: messaging/processing-service
     tag: dev
+
   service:
     port: 8081
+
+  replicaCount: 2
+
   autoscaling:
+    enabled: false
+
+  keda:
     enabled: true
-    minReplicas: 2
-    maxReplicas: 8
-    targetCPUUtilizationPercentage: 70
+    minReplicaCount: 2
+    maxReplicaCount: 12
+    pollingInterval: 15
+    cooldownPeriod: 120
+    scaleDownStabilizationSeconds: 300
+    cpu:
+      enabled: true
+      value: "70"
+    # Enable after configuring Prometheus scraping and measuring sustainable requests per pod.
+    httpRate:
+      enabled: false
+      serverAddress: http://prometheus-operated.monitoring.svc:9090
+      query: 'sum(rate(http_server_requests_seconds_count{job="processing-service",uri!~"/actuator.*"}[2m]))'
+      threshold: "100"
+    triggers:
+      - type: kafka
+        metadata:
+          bootstrapServers: messaging-kafka-kafka-bootstrap:9092
+          consumerGroup: chat-worker
+          topic: chat.messages.inbound
+          lagThreshold: "48"
+          offsetResetPolicy: earliest
+      - type: kafka
+        metadata:
+          bootstrapServers: messaging-kafka-kafka-bootstrap:9092
+          consumerGroup: chat-worker
+          topic: chat.receipts.inbound
+          lagThreshold: "48"
+          offsetResetPolicy: earliest
+
   env:
     PORT: "8081"
+    MESSAGE_CONCURRENCY: "2"
+    RECEIPT_CONCURRENCY: "2"
+    DB_POOL_SIZE: "10"
+    KAFKA_INBOUND_PARTITIONS: "48"
+    KAFKA_DLQ_PARTITIONS: "12"
     DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging
     KAFKA_BOOTSTRAP: messaging-kafka-kafka-bootstrap:9092
     KAFKA_TOPIC_REPLICAS: "3"
@@ -40,6 +80,7 @@ auth-service:
     JWT_PUBLIC_KEY_PATH: /var/run/secrets/jwt/public.pem
     LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+
   extraEnv:
     - name: DB_USERNAME
       valueFrom:
@@ -56,6 +97,7 @@ auth-service:
         secretKeyRef:
           name: messaging-app
           key: otp-hmac
+
   extraVolumes:
     - name: jwt
       secret:
@@ -64,130 +106,60 @@ auth-service:
     - name: jwt
       mountPath: /var/run/secrets/jwt
       readOnly: true
+
   migrate:
     enabled: true
 
-chat-api:
-  fullnameOverride: chat-api
-  image:
-    repository: messaging/chat-service
-    tag: dev
-  service:
-    port: 8082
-  autoscaling:
-    enabled: true
-    minReplicas: 2
-    maxReplicas: 8
-    targetCPUUtilizationPercentage: 70
-  env:
-    SPRING_PROFILES_ACTIVE: api
-    PORT: "8082"
-    DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging
-    AUTH_BASE_URL: http://auth-service:8081
-    AUTH_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
-    KAFKA_BOOTSTRAP: messaging-kafka-kafka-bootstrap:9092
-    KAFKA_TOPIC_REPLICAS: "3"
-    KAFKA_INBOUND_PARTITIONS: "48"
-    KAFKA_DLQ_PARTITIONS: "12"
-    SPRING_KAFKA_ADMIN_AUTO_CREATE: "false"
-    VALKEY_HOST: messaging-valkey
-    VALKEY_PORT: "6379"
-    LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
-    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
-  extraEnv:
-    - name: DB_USERNAME
-      valueFrom:
-        secretKeyRef:
-          name: messaging-pg-app
-          key: username
-    - name: DB_PASSWORD
-      valueFrom:
-        secretKeyRef:
-          name: messaging-pg-app
-          key: password
-  migrate:
-    enabled: true
-
-chat-worker:
-  fullnameOverride: chat-worker
-  image:
-    repository: messaging/chat-service
-    tag: dev
-  service:
-    port: 8092
-  autoscaling:
-    enabled: false
-  keda:
-    enabled: true
-    minReplicaCount: 1
-    maxReplicaCount: 12
-    pollingInterval: 15
-    cooldownPeriod: 120
-    triggers:
-      - type: kafka
-        metadata:
-          bootstrapServers: messaging-kafka-kafka-bootstrap:9092
-          consumerGroup: chat-worker
-          topic: chat.messages.inbound
-          lagThreshold: "48"
-          offsetResetPolicy: earliest
-      - type: kafka
-        metadata:
-          bootstrapServers: messaging-kafka-kafka-bootstrap:9092
-          consumerGroup: chat-worker
-          topic: chat.receipts.inbound
-          lagThreshold: "48"
-          offsetResetPolicy: earliest
-  env:
-    SPRING_PROFILES_ACTIVE: worker
-    PORT: "8092"
-    WORKER_CONCURRENCY: "4"
-    DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging
-    AUTH_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
-    KAFKA_BOOTSTRAP: messaging-kafka-kafka-bootstrap:9092
-    KAFKA_TOPIC_REPLICAS: "3"
-    KAFKA_INBOUND_PARTITIONS: "48"
-    KAFKA_DLQ_PARTITIONS: "12"
-    SPRING_KAFKA_ADMIN_AUTO_CREATE: "false"
-    VALKEY_HOST: messaging-valkey
-    VALKEY_PORT: "6379"
-    LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
-    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
-  extraEnv:
-    - name: DB_USERNAME
-      valueFrom:
-        secretKeyRef:
-          name: messaging-pg-app
-          key: username
-    - name: DB_PASSWORD
-      valueFrom:
-        secretKeyRef:
-          name: messaging-pg-app
-          key: password
-  migrate:
-    enabled: false
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 2Gi
 
 ws-gateway:
   fullnameOverride: ws-gateway
+
   image:
     repository: messaging/ws-gateway
     tag: dev
+
   service:
     port: 8083
     sessionAffinity: None
+
+  replicaCount: 2
   gatewayIdFromPodName: true
   terminationGracePeriodSeconds: 60
+
   lifecycle:
     preStop:
       exec:
         command: ["sh", "-c", "sleep 5"]
+
   autoscaling:
     enabled: true
     minReplicas: 2
     maxReplicas: 16
     targetCPUUtilizationPercentage: 70
+
+  # Optional: switch HPA off and let KEDA scale on gateway_connections_active once Prometheus exists.
   keda:
     enabled: false
+    minReplicaCount: 2
+    maxReplicaCount: 32
+    cpu:
+      enabled: true
+      value: "70"
+    triggers:
+      - type: prometheus
+        metadata:
+          serverAddress: http://prometheus-operated.monitoring.svc:9090
+          metricName: gateway_connections_active
+          query: sum(gateway_connections_active)
+          threshold: "2000"
+
   env:
     PORT: "8083"
     KAFKA_BOOTSTRAP: messaging-kafka-kafka-bootstrap:9092
@@ -198,8 +170,10 @@ ws-gateway:
     GATEWAY_ALLOWED_ORIGINS: https://messaging.example.com
     LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+
   migrate:
     enabled: false
+
   resources:
     requests:
       cpu: 250m
@@ -210,18 +184,24 @@ ws-gateway:
 
 frontend:
   fullnameOverride: frontend
+
   image:
     repository: messaging/frontend
     tag: dev
+
   service:
     port: 3000
+
+  replicaCount: 2
+
   autoscaling:
     enabled: true
     minReplicas: 2
     maxReplicas: 8
     targetCPUUtilizationPercentage: 70
+
+  # NEXT_PUBLIC_WS_URL is intentionally unset: the browser uses same-origin /ws.
   env:
     PORT: "3000"
     HOSTNAME: "0.0.0.0"
-    AUTH_URL: http://auth-service:8081
-    CHAT_API_URL: http://chat-api:8082
+    PROCESSING_URL: http://processing-service:8081
