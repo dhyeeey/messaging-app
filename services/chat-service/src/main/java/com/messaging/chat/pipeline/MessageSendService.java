@@ -4,6 +4,7 @@ import com.messaging.chat.domain.ConversationMember;
 import com.messaging.chat.domain.ConversationMemberId;
 import com.messaging.chat.domain.ConversationMemberRepository;
 import com.messaging.chat.domain.ConversationRepository;
+import com.messaging.chat.domain.ConversationSql;
 import com.messaging.chat.domain.Message;
 import com.messaging.chat.domain.MessageId;
 import com.messaging.chat.domain.MessageRepository;
@@ -32,14 +33,16 @@ class MessageSendService {
 
     private final ConversationRepository conversations;
     private final ConversationMemberRepository members;
+    private final ConversationSql conversationSql;
     private final MessageRepository messages;
     private final IdGenerator ids;
     private final Clock clock;
 
     MessageSendService(ConversationRepository conversations, ConversationMemberRepository members,
-                       MessageRepository messages, IdGenerator ids, Clock clock) {
+                       ConversationSql conversationSql, MessageRepository messages, IdGenerator ids, Clock clock) {
         this.conversations = conversations;
         this.members = members;
+        this.conversationSql = conversationSql;
         this.messages = messages;
         this.ids = ids;
         this.clock = clock;
@@ -71,11 +74,11 @@ class MessageSendService {
 
         Instant now = clock.instant();
         UUID messageId = ids.newId();
-        SeqAllocation allocation = conversations.allocateMessageSeq(conversationId, messageId, senderId, now);
+        SeqAllocation allocation = conversationSql.allocateMessageSeq(conversationId, messageId, senderId, now);
         Message message = Message.builder()
                 .conversationId(conversationId)
                 .messageId(messageId)
-                .seq(allocation.getSeq())
+                .seq(allocation.seq())
                 .senderId(senderId)
                 .clientMsgId(command.clientMsgId())
                 .type(MessageType.TEXT)
@@ -83,10 +86,10 @@ class MessageSendService {
                 .replyToMessageId(command.replyToMessageId())
                 .sentAt(now)
                 .build();
-        message.touch(allocation.getEventSeq());
+        message.touch(allocation.eventSeq());
         messages.save(message);
         // The sender has read everything up to their own message (D36).
-        members.advanceRead(conversationId, senderId, allocation.getSeq(), now);
+        conversationSql.advanceRead(conversationId, senderId, allocation.seq(), now);
 
         return new SendResult(message, members.findActiveUserIds(conversationId), false);
     }

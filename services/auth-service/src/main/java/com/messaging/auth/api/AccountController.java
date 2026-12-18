@@ -4,8 +4,6 @@ import com.messaging.auth.account.AccountService;
 import com.messaging.auth.api.dto.AuthDtos.AddEmailRequest;
 import com.messaging.auth.api.dto.AuthDtos.AddPhoneRequest;
 import com.messaging.auth.api.dto.AuthDtos.ChallengeResponse;
-import com.messaging.auth.api.dto.AuthDtos.ClaimUsernameRequest;
-import com.messaging.auth.api.dto.AuthDtos.UserView;
 import com.messaging.auth.api.dto.AuthDtos.VerifyIdentityRequest;
 import com.messaging.auth.identity.IdentityType;
 import com.messaging.auth.identity.UserIdentity;
@@ -23,7 +21,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -72,11 +69,6 @@ class AccountController {
     ResponseEntity<Void> verifyIdentity(CurrentUser user, @Valid @RequestBody VerifyIdentityRequest body) {
         accounts.verifyIdentity(user.userId(), body.challengeId(), body.code());
         return ResponseEntity.noContent().build();
-    }
-
-    @PutMapping("/username")
-    UserView claimUsername(CurrentUser user, @Valid @RequestBody ClaimUsernameRequest body) {
-        return UserView.of(accounts.claimUsername(user.userId(), body.username()));
     }
 
     @GetMapping("/sessions")

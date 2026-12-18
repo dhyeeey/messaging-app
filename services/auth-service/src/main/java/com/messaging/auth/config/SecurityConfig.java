@@ -21,8 +21,9 @@ import org.springframework.security.web.SecurityFilterChain;
 class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {
-            "/auth/register/start",
-            "/auth/register/verify",
+            "/auth/register",
+            "/auth/register/verifications",
+            "/auth/register/verifications/*/confirm",
             "/auth/login",
             "/auth/refresh",
             "/auth/logout",

@@ -6,6 +6,6 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                             https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <include file="sql/0001-identity-baseline.sql" relativeToChangelogFile="true"/>
-    <include file="sql/0002-user-search.sql" relativeToChangelogFile="true"/>
+    <include file="sql/0000000001-identity-baseline.sql" relativeToChangelogFile="true"/>
+    <include file="sql/0000000002-user-search.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

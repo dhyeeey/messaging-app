@@ -1,5 +1,6 @@
 package com.messaging.auth.api.dto;
 
+import com.messaging.auth.identity.IdentityType;
 import com.messaging.auth.identity.User;
 import com.messaging.auth.token.AuthResult;
 import jakarta.validation.Valid;
@@ -18,25 +19,31 @@ public final class AuthDtos {
     private AuthDtos() {
     }
 
-    /**
-     * Flow A: {@code username + email}. Flow B: {@code phone}, with optional {@code email} and
-     * {@code username}. The presence of {@code phone} selects flow B.
-     */
-    public record RegisterStartRequest(
-            @Size(max = 32) String username,
-            @Size(max = 254) String email,
-            @Size(max = 32) String phone,
-            @NotBlank @Size(max = 64) String displayName,
-            @NotNull @Size(min = 8, max = 128) String password) {
+    /** Sends a sign-up code to an email ({@code type = EMAIL}) or a phone ({@code type = PHONE}). */
+    public record RegisterVerificationRequest(
+            @NotNull IdentityType type,
+            @NotBlank @Size(max = 254) String value) {
     }
 
-    public record RegisterVerifyRequest(
-            @NotNull UUID challengeId,
-            @NotBlank @Pattern(regexp = CODE_PATTERN) String code,
+    public record ConfirmCodeRequest(@NotBlank @Pattern(regexp = CODE_PATTERN) String code) {
+    }
+
+    /**
+     * Creates the account. {@code emailChallengeId} (and {@code phoneChallengeId} when a phone is given) must
+     * be sign-up challenges for the same values, already confirmed.
+     */
+    public record RegisterRequest(
+            @NotBlank @Size(max = 64) String displayName,
+            @NotBlank @Size(max = 32) String username,
+            @NotBlank @Size(max = 254) String email,
+            @NotNull UUID emailChallengeId,
+            @Size(max = 32) String phone,
+            UUID phoneChallengeId,
+            @NotNull @Size(min = 8, max = 128) String password,
             @NotNull @Valid DeviceRequest device) {
     }
 
-    /** {@code identifier} is a username, an email or a phone number. */
+    /** {@code identifier} is a username or an email. */
     public record LoginRequest(
             @NotBlank @Size(max = 320) String identifier,
             @NotNull @Size(max = 128) String password,
@@ -61,9 +68,6 @@ public final class AuthDtos {
     public record VerifyIdentityRequest(
             @NotNull UUID challengeId,
             @NotBlank @Pattern(regexp = CODE_PATTERN) String code) {
-    }
-
-    public record ClaimUsernameRequest(@NotBlank @Size(max = 32) String username) {
     }
 
     public record ChallengeResponse(UUID challengeId, Instant expiresAt) {

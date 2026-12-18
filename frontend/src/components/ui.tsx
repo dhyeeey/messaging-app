@@ -1,6 +1,6 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { Eye, EyeOff, Users } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -54,8 +54,8 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover",
-        "focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50",
+        "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-hover",
+        "focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}
@@ -75,6 +75,26 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
       )}
       {...props}
     />
+  );
+}
+
+/** Password field with a show/hide control. Lives outside the value so login and register share one. */
+export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="relative">
+      <Input {...props} type={visible ? "text" : "password"} className={cn("pr-10", className)} />
+      <button
+        type="button"
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setVisible((show) => !show)}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
   );
 }
 
@@ -171,42 +191,97 @@ export interface MenuItem {
   label: string;
   icon?: ReactNode;
   danger?: boolean;
+  /** WA submenu affordance (› on the right). */
+  chevron?: boolean;
+  /** Draw a WA-style hairline under this row. */
+  dividerAfter?: boolean;
   onSelect: () => void;
 }
 
-/** A small dropdown that closes on outside click, Escape or selection. */
+/** WhatsApp Web–style dropdown: content-width, 8px corners, no inner scroll. */
 export function Menu({
   label,
   trigger,
   items,
   align = "right",
   className,
+  triggerClassName,
 }: {
   label: string;
   trigger: ReactNode;
   items: MenuItem[];
   align?: "left" | "right";
   className?: string;
+  /** Classes for the trigger only — never applied to menu rows. */
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLUListElement>(null);
   useDismiss(open, root, () => setOpen(false));
+
+  useEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    const place = () => {
+      const triggerEl = root.current;
+      const menuEl = panel.current;
+      if (!triggerEl || !menuEl) {
+        return;
+      }
+      const rect = triggerEl.getBoundingClientRect();
+      const menuW = menuEl.offsetWidth;
+      const menuH = menuEl.offsetHeight;
+      const pad = 8;
+      let top = rect.bottom + 4;
+      if (top + menuH > window.innerHeight - pad) {
+        top = Math.max(pad, rect.top - menuH - 4);
+      }
+      let left = align === "right" ? rect.right - menuW : rect.left;
+      left = Math.min(Math.max(pad, left), window.innerWidth - menuW - pad);
+      setCoords({ top, left });
+    };
+    place();
+    // Second pass after fonts/layout settle so height is accurate for flip.
+    const id = requestAnimationFrame(place);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("resize", place);
+    };
+  }, [open, align, items.length]);
 
   return (
     <div ref={root} className={cn("relative", className)}>
-      <IconButton label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <IconButton
+        label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={triggerClassName}
+      >
         {trigger}
       </IconButton>
       {open && (
         <ul
+          ref={panel}
           role="menu"
+          style={
+            coords
+              ? { position: "fixed", top: coords.top, left: coords.left, visibility: "visible" }
+              : { position: "fixed", top: 0, left: 0, visibility: "hidden" }
+          }
           className={cn(
-            "absolute top-full z-30 mt-1 min-w-48 rounded-xl bg-panel py-2 shadow-lg ring-1 ring-line",
-            align === "right" ? "right-0" : "left-0",
+            // Content-width; rows inset + rounded hover (same treatment as message ▾ menu).
+            "z-50 w-max max-w-[min(280px,calc(100vw-16px))] overflow-hidden rounded-[8px] bg-white py-1.5 dark:bg-panel",
+            "shadow-[0_2px_5px_0_rgb(11_20_26/0.26),0_2px_10px_0_rgb(11_20_26/0.16)]",
           )}
         >
           {items.map((item) => (
-            <li key={item.label} role="none">
+            <li key={item.label} role="none" className="list-none px-1.5">
               <button
                 type="button"
                 role="menuitem"
@@ -215,13 +290,27 @@ export function Menu({
                   item.onSelect();
                 }}
                 className={cn(
-                  "flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-hover",
-                  item.danger ? "text-red-600 dark:text-red-400" : "text-fg",
+                  "flex h-[36px] w-full cursor-pointer items-center gap-3 whitespace-nowrap rounded-lg px-3 text-left text-[14.5px] leading-5 hover:bg-[#f5f6f6] dark:hover:bg-hover",
+                  item.danger ? "text-[#ea0038]" : "text-[#111b21] dark:text-fg",
                 )}
               >
-                {item.icon && <span className="text-muted [&>svg]:size-4">{item.icon}</span>}
-                {item.label}
+                {item.icon && (
+                  <span className="inline-flex size-[17px] shrink-0 items-center justify-center text-[#54656f] dark:text-muted [&>svg]:size-[17px] [&>svg]:stroke-[1.75]">
+                    {item.icon}
+                  </span>
+                )}
+                <span className="flex-1">{item.label}</span>
+                {item.chevron && (
+                  <span aria-hidden className="ml-4 inline-flex text-[#54656f] dark:text-muted">
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                      <path d="M3.5 1.5 7 5 3.5 8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                )}
               </button>
+              {item.dividerAfter && (
+                <div role="separator" className="mx-1.5 my-1.5 h-px bg-[#e9edef] dark:bg-line" />
+              )}
             </li>
           ))}
         </ul>

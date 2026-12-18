@@ -13,7 +13,27 @@ export interface ChatSocketHandlers {
   onSessionRevoked: () => void;
 }
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8083/ws";
+const CONFIGURED_WS_URL = process.env.NEXT_PUBLIC_WS_URL;
+
+/**
+ * Local dev talks to ws-gateway on :8083. Next does not proxy WebSockets, so same-origin `/ws` on
+ * :3000 never connects. Behind ingress (not localhost), same-origin `/ws` is correct (D50).
+ */
+function websocketUrl(): string {
+    if (CONFIGURED_WS_URL) {
+        return CONFIGURED_WS_URL;
+    }
+    if (typeof window === "undefined") {
+        return "ws://localhost:8083/ws";
+    }
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") {
+        return "ws://localhost:8083/ws";
+    }
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${window.location.host}/ws`;
+}
+
 const PING_INTERVAL_MS = 25_000;
 const BACKOFF_BASE_MS = 500;
 const BACKOFF_MAX_MS = 30_000;
@@ -109,7 +129,7 @@ export class ChatSocket {
       return;
     }
 
-    const socket = new WebSocket(`${WS_URL}?ticket=${encodeURIComponent(ticket)}`);
+    const socket = new WebSocket(`${websocketUrl()}?ticket=${encodeURIComponent(ticket)}`);
     this.socket = socket;
 
     socket.onmessage = (event) => {

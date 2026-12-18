@@ -6,7 +6,11 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/** A message in history or sync. Deleted messages are tombstones: {@code deletedAt} set, no body or payload. */
+/**
+ * A message in history or sync. Soft-deleted rows are omitted from history; {@code /changes} and
+ * {@code msg.deleted} still carry tombstones ({@code deletedAt} set, no body or payload) so clients can
+ * remove bubbles they already held (D61).
+ */
 public record MessageView(
         UUID id,
         UUID conversationId,

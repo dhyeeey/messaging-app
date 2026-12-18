@@ -5,6 +5,7 @@ import com.messaging.chat.domain.ConversationMember;
 import com.messaging.chat.domain.ConversationMemberId;
 import com.messaging.chat.domain.ConversationMemberRepository;
 import com.messaging.chat.domain.ConversationRepository;
+import com.messaging.chat.domain.ConversationSql;
 import com.messaging.common.kafka.command.InboundReceiptCommand;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,11 +26,14 @@ class ReceiptService {
 
     private final ConversationRepository conversations;
     private final ConversationMemberRepository members;
+    private final ConversationSql conversationSql;
     private final Clock clock;
 
-    ReceiptService(ConversationRepository conversations, ConversationMemberRepository members, Clock clock) {
+    ReceiptService(ConversationRepository conversations, ConversationMemberRepository members,
+                   ConversationSql conversationSql, Clock clock) {
         this.conversations = conversations;
         this.members = members;
+        this.conversationSql = conversationSql;
         this.clock = clock;
     }
 
@@ -58,13 +62,13 @@ class ReceiptService {
         long deliveredSeq;
         long readSeq;
         if (read) {
-            if (members.advanceRead(conversationId, userId, seq, now) == 0) {
+            if (conversationSql.advanceRead(conversationId, userId, seq, now) == 0) {
                 return Optional.empty();
             }
             readSeq = seq;
             deliveredSeq = Math.max(member.getLastDeliveredSeq(), seq);
         } else {
-            if (members.advanceDelivered(conversationId, userId, seq, now) == 0) {
+            if (conversationSql.advanceDelivered(conversationId, userId, seq, now) == 0) {
                 return Optional.empty();
             }
             deliveredSeq = seq;

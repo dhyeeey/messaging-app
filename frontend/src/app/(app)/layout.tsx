@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { NavRail } from "@/components/nav-rail";
 import { Spinner } from "@/components/ui";
@@ -9,13 +8,14 @@ import { RealtimeProvider } from "@/lib/chat/realtime";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { status } = useSession();
-  const router = useRouter();
 
   useEffect(() => {
     if (status === "anonymous") {
-      router.replace("/login");
+      // Hard navigation: Next's router.replace is cancelled when Turbopack storms /_next/hmr,
+      // which left this layout on the spinner forever (anonymous and loading look the same).
+      window.location.replace("/login");
     }
-  }, [status, router]);
+  }, [status]);
 
   if (status !== "authenticated") {
     return (
@@ -27,9 +27,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <RealtimeProvider>
-      <div className="flex h-dvh bg-app">
-        <NavRail />
-        <div className="min-w-0 flex-1">{children}</div>
+      <div className="wa-shell h-dvh w-full overflow-hidden">
+        <div className="wa-shell-inner min-h-0 min-w-0 w-full flex-1">
+          <NavRail />
+          <div className="min-h-0 min-w-0 w-full flex-1">{children}</div>
+        </div>
       </div>
     </RealtimeProvider>
   );

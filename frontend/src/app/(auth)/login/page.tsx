@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Card, Field, Input, Spinner } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, PasswordInput, Spinner } from "@/components/ui";
 import { authApi } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
@@ -35,8 +35,7 @@ export default function LoginPage() {
           <Input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
         </Field>
         <Field label="Password">
-          <Input
-            type="password"
+          <PasswordInput
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"

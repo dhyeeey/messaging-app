@@ -1,20 +1,18 @@
 "use client";
 
 import { MessageSquareText } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Spinner } from "@/components/ui";
 import { useSession } from "@/lib/auth/session";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const { status } = useSession();
-  const router = useRouter();
 
   useEffect(() => {
     if (status === "authenticated") {
-      router.replace("/chats");
+      window.location.replace("/chats");
     }
-  }, [status, router]);
+  }, [status]);
 
   if (status !== "anonymous") {
     return (

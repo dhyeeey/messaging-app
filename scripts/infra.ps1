@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Local infrastructure (Postgres, Kafka, Kafka UI, Valkey) in Docker.
+    Local infrastructure (Postgres, Kafka, Kafka UI, Valkey, Valkey UI, Mailpit) in Docker.
 .EXAMPLE
     .\scripts\infra.ps1 up        # start and wait until healthy
     .\scripts\infra.ps1 down      # stop, keep data
@@ -24,7 +24,7 @@ switch ($Action) {
         & docker @ComposeArgs up -d --wait --wait-timeout 180
         if ($LASTEXITCODE -ne 0) { throw "docker compose up failed. Is Docker Desktop running?" }
         Wait-Until { Test-Port 9092 } "Kafka (localhost:9092)" 90 | Out-Null
-        Write-Ok "Postgres localhost:54321 | Kafka localhost:9092 | Valkey localhost:6379 | Kafka UI http://localhost:8090 | Mail inbox http://localhost:8025"
+        Write-Ok "Postgres localhost:54321 | Kafka localhost:9092 | Valkey localhost:6379 | Kafka UI http://localhost:8090 | Valkey UI http://localhost:5540 | Mail inbox http://localhost:8025"
     }
     "down" {
         Write-Step "Stopping infrastructure (data kept)"

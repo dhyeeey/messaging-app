@@ -7,13 +7,12 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 /**
  * A one-time code sent by email or SMS. Only an HMAC of the code is stored.
@@ -39,13 +38,9 @@ public class OtpChallenge extends BaseEntity<UUID> {
     @Column(nullable = false, length = 32, updatable = false)
     private OtpPurpose purpose;
 
-    /** Null only for REGISTER. */
+    /** Null only for REGISTER_EMAIL and REGISTER_PHONE. */
     @Column(name = "user_id", updatable = false)
     private UUID userId;
-
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb", updatable = false)
-    private PendingRegistration payload;
 
     @Column(name = "code_hash", nullable = false, length = 128, updatable = false)
     private String codeHash;
@@ -59,17 +54,20 @@ public class OtpChallenge extends BaseEntity<UUID> {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
+    /** Set when sign-up uses this confirmed REGISTER_* challenge as proof; a proof works only once. */
+    @Column(name = "redeemed_at")
+    private Instant redeemedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     public OtpChallenge(UUID id, OtpChannel channel, String target, OtpPurpose purpose, UUID userId,
-                        PendingRegistration payload, String codeHash, Instant now, Instant expiresAt) {
+                        String codeHash, Instant now, Instant expiresAt) {
         this.id = id;
         this.channel = channel;
         this.target = target;
         this.purpose = purpose;
         this.userId = userId;
-        this.payload = payload;
         this.codeHash = codeHash;
         this.attempts = 0;
         this.createdAt = now;
@@ -86,5 +84,15 @@ public class OtpChallenge extends BaseEntity<UUID> {
 
     public void consume(Instant now) {
         this.consumedAt = now;
+    }
+
+    /** A confirmed sign-up challenge that has not been used yet and was confirmed less than {@code ttl} ago. */
+    public boolean isRedeemable(Instant now, Duration ttl) {
+        return purpose.isRegistration() && consumedAt != null && redeemedAt == null
+                && now.isBefore(consumedAt.plus(ttl));
+    }
+
+    public void redeem(Instant now) {
+        this.redeemedAt = now;
     }
 }

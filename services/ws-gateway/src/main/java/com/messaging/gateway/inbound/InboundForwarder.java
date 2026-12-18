@@ -65,6 +65,21 @@ public class InboundForwarder {
                 payload.clientMsgId());
     }
 
+    public void messageDelete(Connection connection, ClientFrame frame) {
+        MsgDeletePayload payload = bind(connection, frame, MsgDeletePayload.class);
+        if (payload == null) {
+            return;
+        }
+        if (payload.conversationId() == null || payload.messageId() == null) {
+            connection.send(frames.error(ErrorCode.INVALID_MESSAGE, "conversationId and messageId are required",
+                    frame.id(), null, payload.conversationId()));
+            return;
+        }
+        InboundMessageCommand command = InboundMessageCommand.delete(frame.id(), payload.conversationId(),
+                payload.messageId());
+        publish(connection, Topics.CHAT_MESSAGES_INBOUND, payload.conversationId(), command, frame.id(), null);
+    }
+
     /** {@code receipt.delivered} / {@code receipt.read}; the frame type is the command op. */
     public void receipt(Connection connection, ClientFrame frame) {
         ReceiptPayload payload = bind(connection, frame, ReceiptPayload.class);
@@ -130,6 +145,10 @@ public class InboundForwarder {
     /** {@code d} of {@code msg.send} (contracts {@code ws/msg.send.v1}). */
     record MsgSendPayload(UUID clientMsgId, UUID conversationId, String type, String body, UUID replyToMessageId,
                           List<UUID> uploadIds) {
+    }
+
+    /** {@code d} of {@code msg.delete} (contracts {@code ws/msg.delete.v1}). */
+    record MsgDeletePayload(UUID conversationId, UUID messageId) {
     }
 
     /** {@code d} of {@code receipt.delivered} / {@code receipt.read} (contracts {@code ws/receipt.v1}). */

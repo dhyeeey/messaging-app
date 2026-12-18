@@ -1,0 +1,39 @@
+# CloudNativePG: 1 primary + 1 replica. Writes stay on the primary; the replica is failover + future
+# history reads (D30). Look up the current PostgreSQL 18 image tag before applying.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: messaging-pg
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  storage:
+    size: 20Gi
+  postgresql:
+    parameters:
+      max_connections: "200"
+      timezone: UTC
+  bootstrap:
+    initdb:
+      database: messaging
+      owner: app
+      postInitApplicationSQL:
+        - CREATE SCHEMA IF NOT EXISTS identity
+        - CREATE SCHEMA IF NOT EXISTS chat
+  enableSuperuserAccess: false
+---
+# PgBouncer in front of the primary so replicas × Hikari (DB_POOL_SIZE=10) stay under max_connections.
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: messaging-pg-pooler
+spec:
+  cluster:
+    name: messaging-pg
+  instances: 2
+  type: rw
+  pgbouncer:
+    poolMode: session
+    parameters:
+      max_client_conn: "1000"
+      default_pool_size: "20"

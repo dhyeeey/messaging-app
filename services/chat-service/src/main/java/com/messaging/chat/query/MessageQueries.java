@@ -68,20 +68,25 @@ public class MessageQueries {
         return new HistoryPage(views(page), hasMore);
     }
 
-    /** One message the caller may see; used to resolve reply quotes and jump targets outside the loaded window. */
+    /**
+     * One message the caller may see; used to resolve reply quotes and jump targets outside the loaded window.
+     * Soft-deleted messages are not returned (D61); use {@link #changes} for tombstones after a missed live
+     * {@code msg.deleted}.
+     */
     public MessageView message(UUID userId, UUID conversationId, UUID messageId) {
         ConversationMember member = access.requireMember(conversationId, userId);
         long maxSeq = member.getLeftSeq() == null ? Long.MAX_VALUE : member.getLeftSeq();
         return messages.findById(new MessageId(conversationId, messageId))
-                .filter(m -> m.getSeq() > member.getJoinedSeq() && m.getSeq() <= maxSeq)
+                .filter(m -> !m.isDeleted() && m.getSeq() > member.getJoinedSeq() && m.getSeq() <= maxSeq)
                 .map(MessageView::of)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MESSAGE_NOT_FOUND", "Message not found."));
     }
 
     /**
      * Messages created, edited, deleted or reacted to after {@code sinceEventSeq}, in event order (D18).
-     * The conversation's event position is read before the messages: events are committed in order (the
-     * conversation row lock is held until commit), so everything up to that position is already visible.
+     * Includes tombstones so a client that missed {@code msg.deleted} can drop the bubble. History pages omit
+     * deleted rows. The conversation's event position is read before the messages: events are committed in
+     * order (the conversation row lock is held until commit), so everything up to that position is already visible.
      */
     public ChangesPage changes(UUID userId, UUID conversationId, long sinceEventSeq, int limit) {
         ConversationMember member = access.requireMember(conversationId, userId);

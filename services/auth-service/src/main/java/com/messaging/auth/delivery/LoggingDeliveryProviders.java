@@ -33,7 +33,7 @@ class LoggingDeliveryProviders {
     @Bean
     @ConditionalOnProperty(name = "messaging.auth.sms.delivery", havingValue = "disabled", matchIfMissing = true)
     SmsProvider disabledSmsProvider() {
-        log.info("SMS delivery is disabled: phone sign-up and phone verification are unavailable.");
+        log.info("SMS delivery is disabled: phone verification is unavailable.");
         return (to, body) -> {
             throw new IllegalStateException("SMS delivery is disabled");
         };

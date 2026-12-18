@@ -27,7 +27,7 @@ export type ChallengeResponse = z.infer<typeof ChallengeResponseSchema>;
 
 export const MeSchema = z.object({
   id: z.string(),
-  username: z.string().nullable(),
+  username: z.string(),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   email: z.string().nullable(),

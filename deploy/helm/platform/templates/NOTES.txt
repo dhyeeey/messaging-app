@@ -1,0 +1,17 @@
+Messaging platform ({{ .Release.Name }}) in {{ .Release.Namespace }}.
+
+Ingress host: {{ .Values.ingress.host }}
+  /auth /users          → auth-service:8081
+  /conversations /sync  → chat-api:8082
+  /ws                   → ws-gateway:8083  (no sticky sessions)
+  /                     → frontend:3000
+
+Apply operator CRs before the first install (Postgres, Kafka, Valkey, secrets):
+  kubectl apply -f deploy/k8s/
+
+Liquibase runs as Helm pre-install/pre-upgrade Jobs (auth-service, chat-api), never at app startup.
+
+Scale:
+  auth-service, chat-api, frontend, ws-gateway — HPA on CPU
+  chat-worker — KEDA on Kafka lag (max 12 pods at WORKER_CONCURRENCY=4 and 48 partitions)
+  ws-gateway  — GATEWAY_ID is the pod name; optional KEDA on gateway_connections_active

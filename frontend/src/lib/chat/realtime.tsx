@@ -5,25 +5,35 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, typ
 import { chatApi } from "@/lib/api/chat";
 import type { Message } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/session";
+import { applyLiveMessage, applyReadCursor, CONVERSATIONS_QUERY_KEY } from "@/lib/chat/conversations-cache";
 import { useChatStore } from "@/lib/store/chat";
 import type { ServerFrame } from "@/lib/ws/frames";
 import { ChatSocket } from "@/lib/ws/socket";
 
+export { CONVERSATIONS_QUERY_KEY };
+
 /** Rejections that are final: retrying the same message cannot succeed. */
-const FINAL_ERRORS = new Set(["NOT_A_MEMBER", "INVALID_MESSAGE", "INVALID_REPLY", "UNSUPPORTED_TYPE"]);
+const FINAL_ERRORS = new Set([
+  "NOT_A_MEMBER",
+  "INVALID_MESSAGE",
+  "INVALID_REPLY",
+  "UNSUPPORTED_TYPE",
+  "NOT_ALLOWED",
+]);
 
 const ERROR_TEXT: Record<string, string> = {
   NOT_A_MEMBER: "You are not a member of this conversation",
   INVALID_MESSAGE: "Message rejected",
   INVALID_REPLY: "The message you replied to is not available",
   UNSUPPORTED_TYPE: "Unsupported message type",
+  NOT_ALLOWED: "You cannot delete this message",
   UNAVAILABLE: "Not sent: server busy",
 };
 
-export const CONVERSATIONS_QUERY_KEY = ["conversations"] as const;
-
 interface RealtimeContextValue {
   sendMessage: (conversationId: string, body: string, replyToMessageId?: string) => void;
+  /** Soft-deletes a message for everyone (D61). */
+  deleteMessage: (conversationId: string, messageId: string) => void;
   retry: (clientMsgId: string) => void;
   /** Sends receipt.read up to {@code seq} once per new position. */
   markRead: (conversationId: string, seq: number) => void;
@@ -115,10 +125,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const markRead = useCallback(
     (conversationId: string, seq: number) => {
       if (seq > 0 && document.visibilityState === "visible") {
+        // D47: this connection is skipped in receipt.update fan-out, so badges must move locally.
+        useChatStore.getState().markLocalRead(conversationId, seq);
+        applyReadCursor(queryClient, conversationId, seq);
         sendReceipt("receipt.read", conversationId, seq);
       }
     },
-    [sendReceipt],
+    [queryClient, sendReceipt],
   );
 
   const sendPending = useCallback((clientMsgId: string) => {
@@ -157,17 +170,21 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         // Not open yet: only remembered as the chat-list preview.
         store.upsertMessages(message.conversationId, [message]);
       }
-      if (message.senderId !== userIdRef.current) {
-        const isOpen = store.activeConversationId === message.conversationId;
-        if (isOpen && document.visibilityState === "visible") {
+      const mine = message.senderId === userIdRef.current;
+      const reading =
+        !mine && store.activeConversationId === message.conversationId && document.visibilityState === "visible";
+      if (!mine) {
+        if (reading) {
+          useChatStore.getState().markLocalRead(message.conversationId, message.seq);
           sendReceipt("receipt.read", message.conversationId, message.seq);
         } else {
           sendReceipt("receipt.delivered", message.conversationId, message.seq);
         }
       }
+      applyLiveMessage(queryClient, message, { mine, reading });
       void refreshConversationList();
     },
-    [catchUp, refreshConversationList, sendReceipt],
+    [catchUp, queryClient, refreshConversationList, sendReceipt],
   );
 
   const onFrame = useCallback(
@@ -183,12 +200,18 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         case "msg.new":
           onNewMessage(frame.d);
           break;
+        case "msg.deleted":
+          store.upsertMessages(frame.d.conversationId, [frame.d], frame.d.modSeq);
+          void refreshConversationList();
+          break;
         case "receipt.update":
           store.applyCursors(frame.d.conversationId, frame.d.userId, {
             deliveredSeq: frame.d.deliveredSeq,
             readSeq: frame.d.readSeq,
           });
           if (frame.d.userId === userIdRef.current) {
+            store.markLocalRead(frame.d.conversationId, frame.d.readSeq);
+            applyReadCursor(queryClient, frame.d.conversationId, frame.d.readSeq);
             void refreshConversationList();
           }
           break;
@@ -208,7 +231,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           break;
       }
     },
-    [onNewMessage, refreshConversationList, runSync],
+    [onNewMessage, queryClient, refreshConversationList, runSync],
   );
 
   useEffect(() => {
@@ -275,9 +298,24 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     [sendPending],
   );
 
+  const deleteMessage = useCallback((conversationId: string, messageId: string) => {
+    const held = useChatStore.getState().conversations[conversationId];
+    const existing = held
+      ? Object.values(held.bySeq).find((message) => message.id === messageId)
+      : undefined;
+    if (existing && !existing.deletedAt) {
+      // Optimistic: drop the bubble immediately; msg.deleted / /changes confirm with the real modSeq.
+      useChatStore.getState().upsertMessages(conversationId, [
+        { ...existing, body: null, payload: null, deletedAt: new Date().toISOString() },
+      ]);
+      void refreshConversationList();
+    }
+    socketRef.current?.send({ t: "msg.delete", d: { conversationId, messageId } });
+  }, [refreshConversationList]);
+
   const value = useMemo<RealtimeContextValue>(
-    () => ({ sendMessage, retry, markRead, catchUp }),
-    [sendMessage, retry, markRead, catchUp],
+    () => ({ sendMessage, deleteMessage, retry, markRead, catchUp }),
+    [sendMessage, deleteMessage, retry, markRead, catchUp],
   );
 
   return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;

@@ -1,0 +1,29 @@
+.git
+.cursor
+.idea
+**/.DS_Store
+**/Thumbs.db
+
+# Build outputs (jOOQ sources live under src/generated, not target/)
+**/target/
+frontend/node_modules
+frontend/.next
+frontend/.swc
+
+# Not needed to compile the Spring images
+frontend
+docs
+logs
+.secrets
+deploy
+*.md
+AGENTS.md
+
+# Local/dev noise
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vscode
+agent-transcripts

@@ -8,11 +8,16 @@ import {
   WsTicketSchema,
 } from "./types";
 
-export interface RegisterStartInput {
-  username?: string;
-  email?: string;
-  phone?: string;
+export type IdentityType = "EMAIL" | "PHONE";
+
+/** Challenge ids are confirmed sign-up codes for the same email / phone (D62). */
+export interface RegisterInput {
   displayName: string;
+  username: string;
+  email: string;
+  emailChallengeId: string;
+  phone?: string;
+  phoneChallengeId?: string;
   password: string;
 }
 
@@ -25,16 +30,31 @@ export const authApi = {
       schema: AuthResponseSchema,
     }),
 
-  registerStart: (input: RegisterStartInput) =>
-    api("/auth/register/start", { method: "POST", auth: false, body: input, schema: ChallengeResponseSchema }),
-
-  registerVerify: (challengeId: string, code: string) =>
-    api("/auth/register/verify", {
+  registerVerification: (type: IdentityType, value: string) =>
+    api("/auth/register/verifications", {
       method: "POST",
       auth: false,
-      body: { challengeId, code, device: currentDevice() },
+      body: { type, value },
+      schema: ChallengeResponseSchema,
+    }),
+
+  confirmRegisterCode: (challengeId: string, code: string) =>
+    api(`/auth/register/verifications/${challengeId}/confirm`, { method: "POST", auth: false, body: { code } }),
+
+  register: (input: RegisterInput) =>
+    api("/auth/register", {
+      method: "POST",
+      auth: false,
+      body: { ...input, device: currentDevice() },
       schema: AuthResponseSchema,
     }),
+
+  addEmail: (email: string) =>
+    api("/auth/identities/email", { method: "POST", body: { email }, schema: ChallengeResponseSchema }),
+  addPhone: (phone: string) =>
+    api("/auth/identities/phone", { method: "POST", body: { phone }, schema: ChallengeResponseSchema }),
+  verifyIdentity: (challengeId: string, code: string) =>
+    api("/auth/identities/verify", { method: "POST", body: { challengeId, code } }),
 
   forgotPassword: (identifier: string) =>
     api("/auth/password/forgot", {

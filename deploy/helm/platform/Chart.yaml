@@ -1,0 +1,27 @@
+apiVersion: v2
+name: platform
+description: Umbrella chart for the messaging app workloads. Operator CRs live in deploy/k8s/.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  - name: spring-service
+    version: 0.1.0
+    repository: "file://../charts/spring-service"
+    alias: auth-service
+  - name: spring-service
+    version: 0.1.0
+    repository: "file://../charts/spring-service"
+    alias: chat-api
+  - name: spring-service
+    version: 0.1.0
+    repository: "file://../charts/spring-service"
+    alias: chat-worker
+  - name: spring-service
+    version: 0.1.0
+    repository: "file://../charts/spring-service"
+    alias: ws-gateway
+  - name: frontend
+    version: 0.1.0
+    repository: "file://../charts/frontend"
+    alias: frontend

@@ -13,7 +13,8 @@ import org.springframework.security.web.SecurityFilterChain;
  */
 public class StatelessJwtSecurity {
 
-    private static final String[] ALWAYS_PUBLIC = {"/actuator/health/**", "/actuator/info", "/error"};
+    private static final String[] ALWAYS_PUBLIC = {
+            "/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error"};
 
     public SecurityFilterChain build(HttpSecurity http, String... publicPaths) throws Exception {
         http

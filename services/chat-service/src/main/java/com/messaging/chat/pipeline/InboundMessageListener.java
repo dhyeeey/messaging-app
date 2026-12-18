@@ -25,11 +25,14 @@ class InboundMessageListener {
     private static final Logger log = LoggerFactory.getLogger(InboundMessageListener.class);
 
     private final MessageSendService sendService;
+    private final MessageDeleteService deleteService;
     private final Fanout fanout;
     private final JsonMapper json;
 
-    InboundMessageListener(MessageSendService sendService, Fanout fanout, JsonMapper json) {
+    InboundMessageListener(MessageSendService sendService, MessageDeleteService deleteService, Fanout fanout,
+                           JsonMapper json) {
         this.sendService = sendService;
+        this.deleteService = deleteService;
         this.fanout = fanout;
         this.json = json;
     }
@@ -38,15 +41,22 @@ class InboundMessageListener {
     void onRecord(ConsumerRecord<String, String> record) {
         InboundHeaders headers = InboundHeaders.from(record.headers());
         InboundMessageCommand command = parse(record.value());
-        SendResult result;
         try {
-            result = sendService.send(headers.userId(), command);
+            if (InboundMessageCommand.OP_DELETE.equals(command.op())) {
+                DeleteResult deleted = deleteService.delete(headers.userId(), command);
+                fanout.messageDeleted(deleted);
+                return;
+            }
+            if (InboundMessageCommand.OP_SEND.equals(command.op())) {
+                SendResult result = sendService.send(headers.userId(), command);
+                fanout.messageStored(headers, command, result);
+                return;
+            }
+            throw new CommandRejectedException(Rejection.UNSUPPORTED_TYPE, "Unsupported op: " + command.op());
         } catch (CommandRejectedException e) {
-            log.debug("Rejected msg.send {} from {}: {}", command.clientMsgId(), headers.userId(), e.rejection());
+            log.debug("Rejected {} from {}: {}", command.op(), headers.userId(), e.rejection());
             fanout.rejected(headers, command, e);
-            return;
         }
-        fanout.messageStored(headers, command, result);
     }
 
     private InboundMessageCommand parse(String value) {
