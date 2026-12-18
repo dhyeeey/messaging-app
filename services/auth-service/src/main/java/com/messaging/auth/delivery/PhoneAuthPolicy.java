@@ -6,8 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Whether flows that send an SMS are available ({@code messaging.auth.sms.delivery} is not {@code disabled}).
- * Logging in with a phone number and a password needs no SMS and stays allowed.
+ * Whether flows that send an SMS (verifying a phone at sign-up or in settings) are available, i.e.
+ * {@code messaging.auth.sms.delivery} is not {@code disabled}.
  */
 @Component
 public class PhoneAuthPolicy {
@@ -25,7 +25,7 @@ public class PhoneAuthPolicy {
     public void requireSms() {
         if (!smsAvailable) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PHONE_AUTH_UNAVAILABLE",
-                    "Phone sign-up is coming soon. Please use your email for now.");
+                    "Phone verification is not available yet. Leave the phone number empty for now.");
         }
     }
 }

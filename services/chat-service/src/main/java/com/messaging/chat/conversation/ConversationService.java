@@ -7,6 +7,7 @@ import com.messaging.chat.domain.Conversation;
 import com.messaging.chat.domain.ConversationMember;
 import com.messaging.chat.domain.ConversationMemberRepository;
 import com.messaging.chat.domain.ConversationRepository;
+import com.messaging.chat.domain.ConversationSql;
 import com.messaging.chat.domain.ConversationType;
 import com.messaging.chat.domain.MemberRole;
 import com.messaging.common.core.id.IdGenerator;
@@ -30,6 +31,7 @@ public class ConversationService {
 
     private final ConversationRepository conversations;
     private final ConversationMemberRepository members;
+    private final ConversationSql conversationSql;
     private final ConversationAccess access;
     private final SystemMessages systemMessages;
     private final UserDirectory directory;
@@ -40,11 +42,12 @@ public class ConversationService {
     private final ChatProperties properties;
 
     ConversationService(ConversationRepository conversations, ConversationMemberRepository members,
-                        ConversationAccess access, SystemMessages systemMessages, UserDirectory directory,
-                        ApplicationEventPublisher events, TransactionTemplate tx, IdGenerator ids, Clock clock,
-                        ChatProperties properties) {
+                        ConversationSql conversationSql, ConversationAccess access, SystemMessages systemMessages,
+                        UserDirectory directory, ApplicationEventPublisher events, TransactionTemplate tx,
+                        IdGenerator ids, Clock clock, ChatProperties properties) {
         this.conversations = conversations;
         this.members = members;
+        this.conversationSql = conversationSql;
         this.access = access;
         this.systemMessages = systemMessages;
         this.directory = directory;
@@ -110,7 +113,7 @@ public class ConversationService {
             long seq = systemMessages.append(conversation.getId(), me, SystemEvent.GROUP_CREATED,
                     Map.of("userIds", SystemMessages.ids(others), "title", title), now);
             // The creator has seen their own system message (D36).
-            members.raiseCursorsTo(conversation.getId(), List.of(me), seq);
+            conversationSql.raiseCursorsTo(conversation.getId(), List.of(me), seq);
             events.publishEvent(new MembershipChanged(conversation.getId()));
             return conversation.getId();
         });
@@ -128,7 +131,7 @@ public class ConversationService {
             group.conversation().setTitle(title);
             group.conversation().setUpdatedAt(now);
             long seq = systemMessages.append(conversationId, me, SystemEvent.TITLE_CHANGED, Map.of("title", title), now);
-            members.raiseCursorsTo(conversationId, List.of(me), seq);
+            conversationSql.raiseCursorsTo(conversationId, List.of(me), seq);
         });
     }
 

@@ -1,0 +1,23 @@
+fullnameOverride: frontend
+
+image:
+  repository: messaging/frontend
+  tag: dev
+
+service:
+  port: 3000
+
+replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+# NEXT_PUBLIC_WS_URL is intentionally unset: the browser uses same-origin /ws.
+env:
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+  AUTH_URL: http://auth-service:8081
+  CHAT_API_URL: http://chat-api:8082

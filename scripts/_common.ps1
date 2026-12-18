@@ -146,16 +146,22 @@ function Import-DevEnv {
     }
 }
 
-function Get-ServiceJar([string]$Module) {
+function Find-ServiceJar([string]$Module) {
     $target = Join-Path $RepoRoot "services/$Module/target"
     $jar = Get-ChildItem -Path $target -Filter "$Module-*.jar" -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notmatch '(-plain|-sources|-javadoc)\.jar$' } |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
+    if ($jar) { return $jar.FullName }
+    return $null
+}
+
+function Get-ServiceJar([string]$Module) {
+    $jar = Find-ServiceJar $Module
     if (-not $jar) {
         throw "No jar for $Module. Build first: .\scripts\build.ps1"
     }
-    return $jar.FullName
+    return $jar
 }
 
 function Get-JavaCommand($Service) {

@@ -33,12 +33,11 @@ public class OtpService {
      * Stores a new challenge. The caller sends the returned code after this commits (or deliberately
      * does not send it, e.g. when the target already has an account).
      */
-    public IssuedOtp issue(OtpChannel channel, String target, OtpPurpose purpose, UUID userId,
-                           PendingRegistration payload) {
+    public IssuedOtp issue(OtpChannel channel, String target, OtpPurpose purpose, UUID userId) {
         Instant now = clock.instant();
         UUID id = ids.newId();
         String code = "%06d".formatted(random.nextInt(1_000_000));
-        OtpChallenge challenge = new OtpChallenge(id, channel, target, purpose, userId, payload,
+        OtpChallenge challenge = new OtpChallenge(id, channel, target, purpose, userId,
                 hasher.hash(id, code), now, now.plus(config.ttl()));
         return new IssuedOtp(challenges.save(challenge), code);
     }

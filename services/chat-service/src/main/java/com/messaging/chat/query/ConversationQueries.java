@@ -1,14 +1,19 @@
 package com.messaging.chat.query;
 
+import static com.messaging.chat.jooq.Tables.CONVERSATIONS;
+import static com.messaging.chat.jooq.Tables.CONVERSATION_MEMBERS;
+import static com.messaging.chat.jooq.Tables.MESSAGES;
+
 import com.messaging.chat.conversation.ConversationAccess;
 import com.messaging.chat.domain.ConversationMemberRepository;
 import com.messaging.chat.domain.ConversationType;
 import com.messaging.chat.domain.MemberRole;
 import com.messaging.chat.domain.MessageType;
+import com.messaging.chat.jooq.tables.ConversationMembers;
+import com.messaging.chat.jooq.tables.Conversations;
+import com.messaging.chat.jooq.tables.Messages;
 import com.messaging.common.web.error.ApiException;
 import java.nio.charset.StandardCharsets;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,14 +24,18 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import javax.sql.DataSource;
+import org.jooq.DSLContext;
+import org.jooq.Field;
+import org.jooq.Record;
+import org.jooq.SelectConditionStep;
+import org.jooq.impl.DSL;
+import org.jooq.impl.SQLDataType;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Read side for conversation lists and {@code /sync}. Plain SQL with keyset pagination (no OFFSET);
+ * Read side for conversation lists and {@code /sync}. Type-safe SQL with keyset pagination (no OFFSET);
  * every query is scoped to the caller's own membership rows.
  */
 @Component
@@ -38,39 +47,13 @@ public class ConversationQueries {
     /** Characters of a TEXT body returned in {@link LastMessagePreview#text()}. */
     static final int PREVIEW_CHARS = 160;
 
-    private static final String SELECT = """
-            SELECT c.id, c.type, c.title, c.last_seq, c.last_event_seq, c.last_message_id, c.last_message_at,
-                   c.last_sender_id, c.created_at, c.updated_at,
-                   m.role, m.joined_seq, m.left_seq, m.last_read_seq, m.last_delivered_seq, m.muted_until,
-                   COALESCE(c.last_message_at, c.created_at) AS activity_at,
-                   GREATEST(c.updated_at, m.updated_at) AS changed_at,
-                   CASE WHEN c.type = 'DIRECT' THEN (
-                       SELECT o.user_id FROM chat.conversation_members o
-                       WHERE o.conversation_id = c.id AND o.user_id <> m.user_id
-                       LIMIT 1)
-                   END AS peer_user_id,
-                   lm.id AS lm_id, lm.seq AS lm_seq, lm.sender_id AS lm_sender_id, lm.type AS lm_type,
-                   lm.sent_at AS lm_sent_at, lm.edited_at IS NOT NULL AS lm_edited,
-                   lm.deleted_at IS NOT NULL AS lm_deleted,
-                   CASE WHEN lm.deleted_at IS NULL AND lm.type = 'TEXT' THEN left(lm.body, %d) END AS lm_text,
-                   CASE WHEN lm.deleted_at IS NULL AND lm.type = 'SYSTEM' THEN lm.payload::text END AS lm_payload
-            FROM chat.conversation_members m
-            JOIN chat.conversations c ON c.id = m.conversation_id
-            LEFT JOIN chat.messages lm
-                   ON lm.conversation_id = c.id
-                  AND lm.seq = CASE WHEN m.left_seq IS NOT NULL AND c.last_seq > m.left_seq
-                                    THEN m.left_seq ELSE c.last_seq END
-                  AND lm.seq > m.joined_seq
-            WHERE m.user_id = :userId
-            """.formatted(PREVIEW_CHARS);
-
-    private final JdbcClient jdbc;
+    private final DSLContext dsl;
     private final ConversationMemberRepository members;
     private final Clock clock;
     private final JsonMapper json;
 
-    ConversationQueries(DataSource dataSource, ConversationMemberRepository members, Clock clock, JsonMapper json) {
-        this.jdbc = JdbcClient.create(dataSource);
+    ConversationQueries(DSLContext dsl, ConversationMemberRepository members, Clock clock, JsonMapper json) {
+        this.dsl = dsl;
         this.members = members;
         this.clock = clock;
         this.json = json;
@@ -92,21 +75,25 @@ public class ConversationQueries {
     private record Row(ConversationView view, Instant activityAt, Instant changedAt) {
     }
 
+    private record Aliases(Conversations c, ConversationMembers m, Messages lm) {
+    }
+
     /** Active conversations, most recent activity first. */
     public ConversationPage list(UUID userId, String cursor, int limit) {
-        String sql = SELECT + " AND m.left_seq IS NULL";
-        JdbcClient.StatementSpec statement;
+        Aliases a = aliases();
+        SelectConditionStep<Record> where = scoped(a, userId).and(a.m.LEFT_SEQ.isNull());
+        List<Row> rows;
         if (cursor == null || cursor.isBlank()) {
-            statement = jdbc.sql(sql + " ORDER BY activity_at DESC, c.id DESC LIMIT :limit");
+            rows = where.orderBy(activityAt(a).desc(), a.c.ID.desc())
+                    .limit(limit + 1)
+                    .fetch(this::mapRow);
         } else {
             Cursor after = Cursor.decode(cursor);
-            statement = jdbc.sql(sql + """
-                     AND (COALESCE(c.last_message_at, c.created_at), c.id) < (:cursorAt, :cursorId)
-                    ORDER BY activity_at DESC, c.id DESC LIMIT :limit""")
-                    .param("cursorAt", utc(after.at()))
-                    .param("cursorId", after.id());
+            rows = where.and(DSL.row(activityAt(a), a.c.ID).lt(DSL.row(utc(after.at()), after.id())))
+                    .orderBy(activityAt(a).desc(), a.c.ID.desc())
+                    .limit(limit + 1)
+                    .fetch(this::mapRow);
         }
-        List<Row> rows = statement.param("userId", userId).param("limit", limit + 1).query(this::mapRow).list();
         boolean hasMore = rows.size() > limit;
         List<Row> page = hasMore ? rows.subList(0, limit) : rows;
         String next = hasMore ? new Cursor(page.getLast().activityAt(), page.getLast().view().id()).encode() : null;
@@ -114,11 +101,10 @@ public class ConversationQueries {
     }
 
     public ConversationDetail detail(UUID userId, UUID conversationId) {
-        ConversationView view = jdbc.sql(SELECT + " AND m.conversation_id = :conversationId")
-                .param("userId", userId)
-                .param("conversationId", conversationId)
-                .query(this::mapRow)
-                .optional()
+        Aliases a = aliases();
+        ConversationView view = scoped(a, userId)
+                .and(a.m.CONVERSATION_ID.eq(conversationId))
+                .fetchOptional(this::mapRow)
                 .map(Row::view)
                 .orElseThrow(ConversationAccess::notFound);
         List<MemberView> memberViews = view.active()
@@ -138,15 +124,14 @@ public class ConversationQueries {
      */
     public SyncPage sync(UUID userId, Instant since, UUID afterId, int limit) {
         Instant serverTime = clock.instant();
-        List<Row> rows = jdbc.sql(SELECT + """
-                 AND (GREATEST(c.updated_at, m.updated_at), c.id) > (:since, :afterId)
-                ORDER BY changed_at, c.id LIMIT :limit""")
-                .param("userId", userId)
-                .param("since", utc(since == null ? Instant.EPOCH : since))
-                .param("afterId", afterId == null ? MIN_UUID : afterId)
-                .param("limit", limit + 1)
-                .query(this::mapRow)
-                .list();
+        Aliases a = aliases();
+        List<Row> rows = scoped(a, userId)
+                .and(DSL.row(changedAt(a), a.c.ID).gt(DSL.row(
+                        utc(since == null ? Instant.EPOCH : since),
+                        afterId == null ? MIN_UUID : afterId)))
+                .orderBy(changedAt(a), a.c.ID)
+                .limit(limit + 1)
+                .fetch(this::mapRow);
         boolean hasMore = rows.size() > limit;
         List<Row> page = hasMore ? rows.subList(0, limit) : rows;
         Instant nextSince;
@@ -161,11 +146,76 @@ public class ConversationQueries {
         return new SyncPage(page.stream().map(Row::view).toList(), hasMore, nextSince, nextAfterId, serverTime);
     }
 
-    private Row mapRow(ResultSet rs, int rowNum) throws SQLException {
-        long lastSeq = rs.getLong("last_seq");
-        long joinedSeq = rs.getLong("joined_seq");
-        Long leftSeq = (Long) rs.getObject("left_seq");
-        long lastReadSeq = rs.getLong("last_read_seq");
+    private Aliases aliases() {
+        return new Aliases(CONVERSATIONS.as("c"), CONVERSATION_MEMBERS.as("m"), MESSAGES.as("lm"));
+    }
+
+    private SelectConditionStep<Record> scoped(Aliases a, UUID userId) {
+        ConversationMembers o = CONVERSATION_MEMBERS.as("o");
+        Field<UUID> peerUserId = DSL.when(a.c.TYPE.eq("DIRECT"),
+                        DSL.field(dsl.select(o.USER_ID)
+                                .from(o)
+                                .where(o.CONVERSATION_ID.eq(a.c.ID).and(o.USER_ID.ne(a.m.USER_ID)))
+                                .limit(1)))
+                .as("peer_user_id");
+        Field<Long> visibleSeq = DSL.when(a.m.LEFT_SEQ.isNotNull().and(a.c.LAST_SEQ.gt(a.m.LEFT_SEQ)), a.m.LEFT_SEQ)
+                .otherwise(a.c.LAST_SEQ);
+        // Newest non-deleted message the member may see (D61): soft-deletes must not leave an empty preview.
+        Field<Long> previewSeq = dsl.select(DSL.max(MESSAGES.SEQ))
+                .from(MESSAGES)
+                .where(MESSAGES.CONVERSATION_ID.eq(a.c.ID)
+                        .and(MESSAGES.DELETED_AT.isNull())
+                        .and(MESSAGES.SEQ.gt(a.m.JOINED_SEQ))
+                        .and(MESSAGES.SEQ.le(visibleSeq)))
+                .asField();
+        return dsl.select(
+                        a.c.ID.as("id"),
+                        a.c.TYPE.as("type"),
+                        a.c.TITLE.as("title"),
+                        a.c.LAST_SEQ.as("last_seq"),
+                        a.c.LAST_EVENT_SEQ.as("last_event_seq"),
+                        a.c.LAST_MESSAGE_ID.as("last_message_id"),
+                        a.c.LAST_MESSAGE_AT.as("last_message_at"),
+                        a.c.LAST_SENDER_ID.as("last_sender_id"),
+                        a.c.CREATED_AT.as("created_at"),
+                        a.c.UPDATED_AT.as("updated_at"),
+                        a.m.ROLE.as("role"),
+                        a.m.JOINED_SEQ.as("joined_seq"),
+                        a.m.LEFT_SEQ.as("left_seq"),
+                        a.m.LAST_READ_SEQ.as("last_read_seq"),
+                        a.m.LAST_DELIVERED_SEQ.as("last_delivered_seq"),
+                        a.m.MUTED_UNTIL.as("muted_until"),
+                        activityAt(a).as("activity_at"),
+                        changedAt(a).as("changed_at"),
+                        peerUserId,
+                        a.lm.ID.as("lm_id"),
+                        a.lm.SEQ.as("lm_seq"),
+                        a.lm.SENDER_ID.as("lm_sender_id"),
+                        a.lm.TYPE.as("lm_type"),
+                        a.lm.SENT_AT.as("lm_sent_at"),
+                        a.lm.EDITED_AT.isNotNull().as("lm_edited"),
+                        DSL.inline(false).as("lm_deleted"),
+                        DSL.when(a.lm.TYPE.eq("TEXT"), DSL.left(a.lm.BODY, PREVIEW_CHARS)).as("lm_text"),
+                        DSL.when(a.lm.TYPE.eq("SYSTEM"), DSL.cast(a.lm.PAYLOAD, SQLDataType.CLOB)).as("lm_payload"))
+                .from(a.m)
+                .join(a.c).on(a.c.ID.eq(a.m.CONVERSATION_ID))
+                .leftJoin(a.lm).on(a.lm.CONVERSATION_ID.eq(a.c.ID).and(a.lm.SEQ.eq(previewSeq)))
+                .where(a.m.USER_ID.eq(userId));
+    }
+
+    private static Field<OffsetDateTime> activityAt(Aliases a) {
+        return DSL.coalesce(a.c.LAST_MESSAGE_AT, a.c.CREATED_AT);
+    }
+
+    private static Field<OffsetDateTime> changedAt(Aliases a) {
+        return DSL.greatest(a.c.UPDATED_AT, a.m.UPDATED_AT);
+    }
+
+    private Row mapRow(Record rec) {
+        long lastSeq = rec.get("last_seq", Long.class);
+        long joinedSeq = rec.get("joined_seq", Long.class);
+        Long leftSeq = rec.get("left_seq", Long.class);
+        long lastReadSeq = rec.get("last_read_seq", Long.class);
         boolean active = leftSeq == null;
         // A former member must not learn about messages after they left.
         boolean hideLast = !active && lastSeq > leftSeq;
@@ -173,49 +223,49 @@ public class ConversationQueries {
         long unread = Math.max(0, visibleLastSeq - Math.max(lastReadSeq, joinedSeq));
 
         ConversationView view = new ConversationView(
-                rs.getObject("id", UUID.class),
-                ConversationType.valueOf(rs.getString("type")),
-                rs.getString("title"),
-                rs.getObject("peer_user_id", UUID.class),
+                rec.get("id", UUID.class),
+                ConversationType.valueOf(rec.get("type", String.class)),
+                rec.get("title", String.class),
+                rec.get("peer_user_id", UUID.class),
                 visibleLastSeq,
-                rs.getLong("last_event_seq"),
-                hideLast ? null : rs.getObject("last_message_id", UUID.class),
-                hideLast ? null : instant(rs, "last_message_at"),
-                hideLast ? null : rs.getObject("last_sender_id", UUID.class),
-                instant(rs, "created_at"),
-                instant(rs, "updated_at"),
-                MemberRole.valueOf(rs.getString("role")),
+                rec.get("last_event_seq", Long.class),
+                hideLast ? null : rec.get("last_message_id", UUID.class),
+                hideLast ? null : instant(rec, "last_message_at"),
+                hideLast ? null : rec.get("last_sender_id", UUID.class),
+                instant(rec, "created_at"),
+                instant(rec, "updated_at"),
+                MemberRole.valueOf(rec.get("role", String.class)),
                 active,
                 joinedSeq,
                 leftSeq,
                 lastReadSeq,
-                rs.getLong("last_delivered_seq"),
+                rec.get("last_delivered_seq", Long.class),
                 unread,
-                instant(rs, "muted_until"),
-                preview(rs));
-        return new Row(view, instant(rs, "activity_at"), instant(rs, "changed_at"));
+                instant(rec, "muted_until"),
+                preview(rec));
+        return new Row(view, instant(rec, "activity_at"), instant(rec, "changed_at"));
     }
 
-    private LastMessagePreview preview(ResultSet rs) throws SQLException {
-        UUID id = rs.getObject("lm_id", UUID.class);
+    private LastMessagePreview preview(Record rec) {
+        UUID id = rec.get("lm_id", UUID.class);
         if (id == null) {
             return null;
         }
-        String payload = rs.getString("lm_payload");
+        String payload = rec.get("lm_payload", String.class);
         return new LastMessagePreview(
                 id,
-                rs.getLong("lm_seq"),
-                rs.getObject("lm_sender_id", UUID.class),
-                MessageType.valueOf(rs.getString("lm_type")),
-                rs.getString("lm_text"),
+                rec.get("lm_seq", Long.class),
+                rec.get("lm_sender_id", UUID.class),
+                MessageType.valueOf(rec.get("lm_type", String.class)),
+                rec.get("lm_text", String.class),
                 payload == null ? null : json.readTree(payload),
-                instant(rs, "lm_sent_at"),
-                rs.getBoolean("lm_edited"),
-                rs.getBoolean("lm_deleted"));
+                instant(rec, "lm_sent_at"),
+                Boolean.TRUE.equals(rec.get("lm_edited", Boolean.class)),
+                Boolean.TRUE.equals(rec.get("lm_deleted", Boolean.class)));
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
-        OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+    private static Instant instant(Record rec, String column) {
+        OffsetDateTime value = rec.get(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
     }
 

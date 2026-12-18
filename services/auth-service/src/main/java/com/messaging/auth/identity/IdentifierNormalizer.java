@@ -20,7 +20,6 @@ public class IdentifierNormalizer {
     /** Same rule as the database CHECK, plus at least one letter so a username never looks like a phone. */
     private static final Pattern USERNAME = Pattern.compile("^(?=.*[a-z])[a-z0-9_.]{3,32}$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]{1,64}@[^@\\s]+\\.[^@\\s]+$");
-    private static final Pattern PHONE_LIKE = Pattern.compile("^\\+?[0-9 ()\\-]{6,24}$");
     private static final int EMAIL_MAX_LENGTH = 254;
 
     private final PhoneNumberUtil phoneUtil = PhoneNumberUtil.getInstance();
@@ -62,14 +61,11 @@ public class IdentifierNormalizer {
         }
     }
 
-    /** Detects what kind of identifier was typed into the single login / password-reset field. */
-    public Identifier any(String raw) {
+    /** Reads the single login / password-reset field: an email if it contains {@code @}, else a username (D62). */
+    public Identifier usernameOrEmail(String raw) {
         String value = raw == null ? "" : raw.strip();
         if (value.contains("@")) {
             return new Identifier(IdentifierKind.EMAIL, email(value));
-        }
-        if (PHONE_LIKE.matcher(value).matches()) {
-            return new Identifier(IdentifierKind.PHONE, phone(value));
         }
         return new Identifier(IdentifierKind.USERNAME, username(value));
     }

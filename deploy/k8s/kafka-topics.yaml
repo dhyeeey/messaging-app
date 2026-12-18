@@ -1,0 +1,61 @@
+# Topics owned by the services (D40). Apps set SPRING_KAFKA_ADMIN_AUTO_CREATE=false in cluster.
+# Inbound partitions cap chat-worker parallelism (48 partitions / WORKER_CONCURRENCY=4 → 12 pods).
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: chat.messages.inbound
+  labels:
+    strimzi.io/cluster: messaging-kafka
+spec:
+  partitions: 48
+  replicas: 3
+  config:
+    min.insync.replicas: "2"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: chat.receipts.inbound
+  labels:
+    strimzi.io/cluster: messaging-kafka
+spec:
+  partitions: 48
+  replicas: 3
+  config:
+    min.insync.replicas: "2"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: chat.messages.inbound.dlq
+  labels:
+    strimzi.io/cluster: messaging-kafka
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: "2"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: chat.receipts.inbound.dlq
+  labels:
+    strimzi.io/cluster: messaging-kafka
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: "2"
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: auth.session.revoked
+  labels:
+    strimzi.io/cluster: messaging-kafka
+spec:
+  partitions: 12
+  replicas: 3
+  config:
+    min.insync.replicas: "2"

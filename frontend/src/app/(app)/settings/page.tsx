@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, CircleUserRound, LogOut, MonitorSmartphone, Moon, ShieldOff, Sun } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Alert, Avatar, Button, IconButton, Spinner, cn } from "@/components/ui";
+import { PhoneInput, phoneFromE164, phoneToE164, type PhoneValue } from "@/components/phone-input";
+import { Alert, Avatar, Button, IconButton, Input, Spinner, cn } from "@/components/ui";
+import { VerifiableField } from "@/components/verifiable-field";
 import { authApi } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
@@ -194,8 +196,23 @@ function SectionShell({ title, onBack, children }: { title: string; onBack: () =
   );
 }
 
+const ME_QUERY_KEY = ["me"] as const;
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+type Editing = "email" | "phone" | null;
+
 function ProfileSection({ onBack }: { onBack: () => void }) {
-  const me = useQuery({ queryKey: ["me"], queryFn: authApi.me });
+  const me = useQuery({ queryKey: ME_QUERY_KEY, queryFn: authApi.me });
+  const [editing, setEditing] = useState<Editing>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  function done(message: string) {
+    setEditing(null);
+    setSaved(message);
+    void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
+  }
+
   return (
     <SectionShell title="Profile" onBack={onBack}>
       {me.isLoading && <Spinner />}
@@ -206,24 +223,147 @@ function ProfileSection({ onBack }: { onBack: () => void }) {
             <Avatar name={me.data.displayName} seed={me.data.id} className="size-32 text-4xl" />
             <div className="text-xl">{me.data.displayName}</div>
           </div>
+          {saved && (
+            <div className="mb-4">
+              <Alert kind="info">{saved}</Alert>
+            </div>
+          )}
           <dl className="space-y-4 text-sm">
-            {(
-              [
-                ["Name", me.data.displayName],
-                ["Username", me.data.username ? `@${me.data.username}` : null],
-                ["Email", me.data.email],
-                ["Phone", me.data.phone],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="border-b border-line pb-3 last:border-0">
-                <dt className="text-xs text-primary">{label}</dt>
-                <dd className="mt-1">{value ?? "—"}</dd>
-              </div>
-            ))}
+            <ProfileRow label="Name" value={me.data.displayName} />
+            <ProfileRow label="Username" value={`@${me.data.username}`} />
+            <ProfileRow
+              label="Email"
+              value={me.data.email}
+              action={editing === "email" ? null : "Change"}
+              onAction={() => {
+                setSaved(null);
+                setEditing("email");
+              }}
+            >
+              {editing === "email" && (
+                <EmailEditor onCancel={() => setEditing(null)} onDone={() => done("Your email was updated.")} />
+              )}
+            </ProfileRow>
+            <ProfileRow
+              label="Phone"
+              value={me.data.phone}
+              action={editing === "phone" ? null : me.data.phone ? "Change" : "Add"}
+              onAction={() => {
+                setSaved(null);
+                setEditing("phone");
+              }}
+            >
+              {editing === "phone" && (
+                <PhoneEditor
+                  current={me.data.phone}
+                  onCancel={() => setEditing(null)}
+                  onDone={() => done("Your phone number was verified and saved.")}
+                />
+              )}
+            </ProfileRow>
           </dl>
         </div>
       )}
     </SectionShell>
+  );
+}
+
+function ProfileRow({
+  label,
+  value,
+  action,
+  onAction,
+  children,
+}: {
+  label: string;
+  value: string | null;
+  action?: string | null;
+  onAction?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="border-b border-line pb-3 last:border-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <dt className="text-xs text-primary">{label}</dt>
+          <dd className="mt-1 truncate">{value ?? "—"}</dd>
+        </div>
+        {action && (
+          <button
+            type="button"
+            onClick={onAction}
+            className="shrink-0 cursor-pointer rounded-full px-3 py-1 text-sm font-medium text-primary hover:bg-hover"
+          >
+            {action}
+          </button>
+        )}
+      </div>
+      {children && <div className="mt-3">{children}</div>}
+    </div>
+  );
+}
+
+function EditorShell({ onCancel, children }: { onCancel: () => void; children: ReactNode }) {
+  return (
+    <div className="space-y-2 rounded-xl p-3 ring-1 ring-line">
+      {children}
+      <div className="flex justify-end">
+        <Button type="button" variant="ghost" className="cursor-pointer" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function EmailEditor({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
+  const [raw, setRaw] = useState("");
+  const email = raw.trim().toLowerCase();
+  return (
+    <EditorShell onCancel={onCancel}>
+      <VerifiableField
+        label="New email"
+        value={email}
+        verified={false}
+        canSend={EMAIL_PATTERN.test(email)}
+        sentTo={email}
+        sendCode={() => authApi.addEmail(email)}
+        confirmCode={authApi.verifyIdentity}
+        onVerified={onDone}
+      >
+        <Input value={raw} onChange={(e) => setRaw(e.target.value)} type="email" autoComplete="email" maxLength={254} />
+      </VerifiableField>
+    </EditorShell>
+  );
+}
+
+function PhoneEditor({
+  current,
+  onCancel,
+  onDone,
+}: {
+  current: string | null;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [phone, setPhone] = useState<PhoneValue>(() => phoneFromE164(current));
+  const e164 = phoneToE164(phone);
+  return (
+    <EditorShell onCancel={onCancel}>
+      <VerifiableField
+        label={current ? "New phone number" : "Phone number"}
+        hint="We will text you a 6-digit code."
+        value={e164 ?? ""}
+        verified={false}
+        canSend={e164 !== null && e164 !== current}
+        sentTo={e164 ?? ""}
+        sendCode={() => authApi.addPhone(e164!)}
+        confirmCode={authApi.verifyIdentity}
+        onVerified={onDone}
+      >
+        <PhoneInput value={phone} onChange={setPhone} />
+      </VerifiableField>
+    </EditorShell>
   );
 }
 

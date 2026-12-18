@@ -67,7 +67,7 @@ public class CodeSender {
 
     private static String describe(OtpPurpose purpose) {
         return switch (purpose) {
-            case REGISTER -> "sign-up";
+            case REGISTER_EMAIL, REGISTER_PHONE -> "sign-up";
             case VERIFY_EMAIL -> "email verification";
             case VERIFY_PHONE -> "phone verification";
             case PASSWORD_RESET -> "password reset";

@@ -1,11 +1,13 @@
+"use client";
+
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { chatApi } from "@/lib/api/chat";
 import { errorMessage } from "@/lib/api/client";
-import type { ConversationPage, UserView } from "@/lib/api/types";
+import type { ConversationDetail, ConversationPage, UserView } from "@/lib/api/types";
 import { usersApi } from "@/lib/api/users";
-import { CONVERSATIONS_QUERY_KEY } from "@/lib/chat/realtime";
+import { CONVERSATIONS_QUERY_KEY } from "@/lib/chat/conversations-cache";
 import { useUserDirectory } from "@/lib/store/users";
 
 /** Same minimum as auth-service's {@code GET /users/search}; shorter text returns nothing. */
@@ -50,35 +52,32 @@ export function usePeopleSearch(text: string) {
 }
 
 /**
- * Opens the direct chat with a user: the one already in the chat list if there is one, otherwise
- * {@code POST /conversations/direct}, which returns the existing chat or creates it.
+ * Opens a direct chat with a user without creating one on click (D57). If a DIRECT conversation with
+ * them is already in the chat list, navigates there; otherwise opens the draft route
+ * {@code /chats/with/{userId}}. The conversation row is created only when the first message is sent.
  */
-export function useStartDirectChat() {
+export function useOpenDirectChat() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  async function start(user: UserView): Promise<boolean> {
-    setPendingId(user.id);
-    setError(null);
-    try {
-      const page = queryClient.getQueryData<ConversationPage>(CONVERSATIONS_QUERY_KEY);
-      const known = page?.conversations.find((c) => c.type === "DIRECT" && c.peerUserId === user.id);
-      let conversationId = known?.id;
-      if (!conversationId) {
-        conversationId = (await chatApi.createDirect(user.id)).conversation.id;
-        await queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
-      }
-      router.push(`/chats/${conversationId}`);
-      return true;
-    } catch (e) {
-      setError(errorMessage(e));
-      return false;
-    } finally {
-      setPendingId(null);
+  function open(user: UserView): void {
+    useUserDirectory.getState().remember([user]);
+    const page = queryClient.getQueryData<ConversationPage>(CONVERSATIONS_QUERY_KEY);
+    const known = page?.conversations.find((c) => c.type === "DIRECT" && c.peerUserId === user.id);
+    if (known) {
+      router.push(`/chats/${known.id}`);
+      return;
     }
+    router.push(`/chats/with/${user.id}`);
   }
 
-  return { start, pendingId, error };
+  return { open };
+}
+
+/**
+ * Creates (or reuses) the direct conversation with {@code peerUserId}, then returns its id.
+ * Used when sending the first message from a draft chat.
+ */
+export async function ensureDirectConversation(peerUserId: string): Promise<ConversationDetail> {
+  return chatApi.createDirect(peerUserId);
 }

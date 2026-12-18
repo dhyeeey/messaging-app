@@ -1,8 +1,0 @@
----
-description: Rules for shared WebSocket and Kafka contracts
-globs: contracts/**
-alwaysApply: false
----
-- `contracts/` is the single source for WS frames and Kafka event schemas. Java and TypeScript types are generated from it.
-- Only backward-compatible changes (add optional fields). Anything else needs a new version and a note in the decision log.
-- Every frame/event has a version, an ID, and a timestamp. IDs are strings.

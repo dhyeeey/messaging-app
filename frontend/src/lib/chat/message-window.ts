@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { chatApi } from "@/lib/api/chat";
 import { errorMessage } from "@/lib/api/client";
 import type { Conversation, Message } from "@/lib/api/types";
+import { unreadOf } from "@/lib/chat/conversations-cache";
 import { useChatStore, type MessageWindow, type WindowBounds } from "@/lib/store/chat";
 
 /** Messages per history request. */
@@ -97,6 +98,7 @@ export function useMessageWindow({
   catchUp: (conversationId: string) => Promise<void>;
 }): MessageWindowView {
   const messageWindow = useChatStore((s) => s.conversations[conversationId]);
+  const localReadSeq = useChatStore((s) => s.localReadSeq);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const anchor = useRef<{ seq: number; offset: number } | null>(null);
@@ -261,14 +263,15 @@ export function useMessageWindow({
     }
     // The event cursor is taken from the detail before history is read, so the /changes call afterwards
     // returns anything that changed in between.
-    if (conversation.unreadCount > 0) {
-      const seq = conversation.lastReadSeq + 1;
-      setUnread({ seq, count: conversation.unreadCount });
+    const unreadCount = unreadOf(conversation, localReadSeq);
+    if (unreadCount > 0) {
+      const seq = Math.max(conversation.lastReadSeq, localReadSeq[conversationId] ?? 0) + 1;
+      setUnread({ seq, count: unreadCount });
       void replace({ kind: "around", seq, align: "unread", flash: false }, conversation.lastEventSeq);
     } else {
       void replace({ kind: "latest" }, conversation.lastEventSeq);
     }
-  }, [conversation, conversationId, current, replace, catchUp]);
+  }, [conversation, conversationId, current, replace, catchUp, localReadSeq]);
 
   // Before paint: keep the anchored message where it was, follow the newest message, or show a jump target.
   useLayoutEffect(() => {

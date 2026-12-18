@@ -10,6 +10,7 @@ public record Frame(int v, String t, String id, long ts, Object d) {
 
     static final String MSG_ACK = "msg.ack";
     static final String MSG_NEW = "msg.new";
+    static final String MSG_DELETED = "msg.deleted";
     static final String RECEIPT_UPDATE = "receipt.update";
     static final String ERROR = "error";
 }

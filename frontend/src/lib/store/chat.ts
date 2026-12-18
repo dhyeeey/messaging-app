@@ -61,6 +61,8 @@ interface ChatState {
   pending: Record<string, PendingMessage>;
   /** conversationId -> userId -> cursors learned from receipt.update in this session. */
   cursors: Record<string, Record<string, MemberCursors>>;
+  /** This tab's lastReadSeq per conversation; survives a stale list refetch (D47). */
+  localReadSeq: Record<string, number>;
   activeConversationId: string | null;
   socketState: SocketState;
   syncSince: string | null;
@@ -84,6 +86,11 @@ interface ChatState {
   updatePending: (clientMsgId: string, patch: Partial<PendingMessage>) => void;
   acknowledge: (ack: { clientMsgId: string; conversationId: string; messageId: string; seq: number; sentAt: string }, senderId: string) => void;
   applyCursors: (conversationId: string, userId: string, cursors: MemberCursors) => void;
+  /**
+   * This tab's read cursor, kept even when the conversation list refetch still has a stale lastReadSeq.
+   * The sending connection never sees its own receipt.update (D47), so badges cannot wait on that frame.
+   */
+  markLocalRead: (conversationId: string, seq: number) => void;
   setActiveConversation: (conversationId: string | null) => void;
   setSocketState: (state: SocketState) => void;
   setSyncSince: (since: string) => void;
@@ -96,6 +103,7 @@ const initial = {
   quoted: {},
   pending: {},
   cursors: {},
+  localReadSeq: {} as Record<string, number>,
   activeConversationId: null,
   socketState: "closed" as SocketState,
   syncSince: null,
@@ -127,6 +135,17 @@ function absorb(window: MessageWindow, messages: Message[]): { window: MessageWi
   let bySeq = window.bySeq;
   const outside: Message[] = [];
   for (const message of messages) {
+    // Soft-delete: drop the bubble from the window (history also omits it). Quotes still get the tombstone.
+    if (message.deletedAt) {
+      outside.push(message);
+      if (bySeq[message.seq]) {
+        if (bySeq === window.bySeq) {
+          bySeq = { ...bySeq };
+        }
+        delete bySeq[message.seq];
+      }
+      continue;
+    }
     const inside = window.oldestSeq !== null && message.seq >= window.oldestSeq && message.seq <= window.newestSeq;
     const live = !window.hasMoreAfter && message.seq > window.newestSeq;
     if (!inside && !live) {
@@ -219,12 +238,28 @@ function withoutPending(pending: Record<string, PendingMessage>, messages: Messa
 
 function withLatest(latest: Record<string, Message>, conversationId: string, messages: Message[]): Record<string, Message> {
   let best = latest[conversationId];
+  let changed = false;
   for (const message of messages) {
+    if (message.deletedAt) {
+      if (best?.id === message.id) {
+        best = undefined;
+        changed = true;
+      }
+      continue;
+    }
     if (!best || message.seq > best.seq || (message.seq === best.seq && message.modSeq >= best.modSeq)) {
       best = message;
+      changed = true;
     }
   }
-  return best && best !== latest[conversationId] ? { ...latest, [conversationId]: best } : latest;
+  if (!changed) {
+    return latest;
+  }
+  if (!best) {
+    const { [conversationId]: _, ...rest } = latest;
+    return rest;
+  }
+  return { ...latest, [conversationId]: best };
 }
 
 export const useChatStore = create<ChatState>()((set) => ({
@@ -391,6 +426,12 @@ export const useChatStore = create<ChatState>()((set) => ({
         readSeq: Math.max(previous?.readSeq ?? 0, cursors.readSeq),
       };
       return { cursors: { ...state.cursors, [conversationId]: { ...forConversation, [userId]: next } } };
+    }),
+
+  markLocalRead: (conversationId, seq) =>
+    set((state) => {
+      const previous = state.localReadSeq[conversationId] ?? 0;
+      return seq > previous ? { localReadSeq: { ...state.localReadSeq, [conversationId]: seq } } : {};
     }),
 
   setActiveConversation: (conversationId) => set({ activeConversationId: conversationId }),

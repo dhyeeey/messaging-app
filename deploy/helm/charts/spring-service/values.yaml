@@ -1,0 +1,122 @@
+# Default shape for a Spring MVC + virtual-threads service. Each workload overrides this
+# from deploy/helm/services/*.yaml.
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+image:
+  repository: messaging/auth-service
+  tag: dev
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+service:
+  type: ClusterIP
+  port: 8081
+  sessionAffinity: None
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# Writable tmp for the JVM (read-only root).
+tmpDirSize: 64Mi
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# GATEWAY_ID from spec.nodeName is wrong; use the pod name (D28).
+gatewayIdFromPodName: false
+
+env: {}
+extraEnv: []
+envFrom: []
+
+extraVolumes: []
+extraVolumeMounts: []
+
+terminationGracePeriodSeconds: 30
+
+lifecycle: {}
+
+probes:
+  startup:
+    path: /actuator/health/liveness
+    failureThreshold: 30
+    periodSeconds: 5
+  liveness:
+    path: /actuator/health/liveness
+    periodSeconds: 15
+    timeoutSeconds: 3
+  readiness:
+    path: /actuator/health/readiness
+    periodSeconds: 10
+    timeoutSeconds: 3
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+keda:
+  enabled: false
+  pollingInterval: 15
+  cooldownPeriod: 120
+  minReplicaCount: 1
+  maxReplicaCount: 12
+  # Extra triggers besides optional CPU. Example: kafka lag, prometheus gauge.
+  triggers: []
+  # When true, also emit a CPU trigger so KEDA owns scaling completely (no separate HPA).
+  cpu:
+    enabled: false
+    value: "70"
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+topologySpread:
+  enabled: true
+  maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: ScheduleAnyway
+
+migrate:
+  enabled: false
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  env: {}
+  extraEnv: []
+
+networkPolicy:
+  enabled: false
+  ingress:
+    - from: []
+      ports: []
+  egress:
+    - {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

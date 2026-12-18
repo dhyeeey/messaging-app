@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Search, Users, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PeopleStatus, PersonRow } from "@/components/people-search";
@@ -9,56 +9,72 @@ import { Alert, Avatar, Button, Field, Input, Spinner } from "@/components/ui";
 import { chatApi } from "@/lib/api/chat";
 import { errorMessage } from "@/lib/api/client";
 import type { UserView } from "@/lib/api/types";
-import { usePeopleSearch, useStartDirectChat } from "@/lib/chat/people";
-import { CONVERSATIONS_QUERY_KEY } from "@/lib/chat/realtime";
+import { upsertConversation } from "@/lib/chat/conversations-cache";
+import { usePeopleSearch, useOpenDirectChat } from "@/lib/chat/people";
 
 function SearchBox({ value, onChange, autoFocus }: { value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
   return (
-    <label className="mx-3 flex items-center gap-3 rounded-full bg-surface px-4 py-2 text-muted focus-within:ring-2 focus-within:ring-primary/40">
-      <Search className="size-4 shrink-0" />
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Search name or username"
-        aria-label="Search people"
-        autoFocus={autoFocus}
-        className="w-full bg-transparent text-sm text-fg placeholder:text-muted focus:outline-none"
-      />
-    </label>
+    <div className="bg-panel px-3 pb-2 pt-3">
+      <label className="flex h-10 items-center gap-3 rounded-full bg-[#f0f2f5] px-4 text-[#54656f] ring-1 ring-transparent transition-[background-color,box-shadow,color] focus-within:bg-white focus-within:text-primary focus-within:ring-[#00a884] dark:bg-search dark:text-muted dark:focus-within:bg-panel dark:focus-within:ring-primary">
+        <Search className="size-[18px] shrink-0" strokeWidth={1.75} />
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Search name or username"
+          aria-label="Search people"
+          autoFocus={autoFocus}
+          className="w-full bg-transparent text-[14.5px] text-fg placeholder:text-[#54656f] focus:outline-none dark:placeholder:text-muted"
+        />
+      </label>
+    </div>
   );
 }
 
 /** Start a direct chat (pick one person) or a group (title + picked members), both from people search (D56). */
-export function NewConversation({ mode, onDone }: { mode: "direct" | "group"; onDone: () => void }) {
-  return mode === "direct" ? <NewDirect onDone={onDone} /> : <NewGroup onDone={onDone} />;
+export function NewConversation({
+  mode,
+  onDone,
+  onNewGroup,
+}: {
+  mode: "direct" | "group";
+  onDone: () => void;
+  onNewGroup?: () => void;
+}) {
+  return mode === "direct" ? <NewDirect onDone={onDone} onNewGroup={onNewGroup} /> : <NewGroup onDone={onDone} />;
 }
 
-function NewDirect({ onDone }: { onDone: () => void }) {
+function NewDirect({ onDone, onNewGroup }: { onDone: () => void; onNewGroup?: () => void }) {
   const [text, setText] = useState("");
   const search = usePeopleSearch(text);
-  const { start, pendingId, error } = useStartDirectChat();
+  const { open } = useOpenDirectChat();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SearchBox value={text} onChange={setText} autoFocus />
-      {error && (
-        <div className="px-3 pt-2">
-          <Alert>{error}</Alert>
-        </div>
-      )}
-      <div className="wa-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        <PeopleStatus text={text} search={search} />
+      <div className="wa-scroll min-h-0 flex-1 overflow-y-auto">
+        {onNewGroup && (
+          <button
+            type="button"
+            onClick={onNewGroup}
+            className="flex h-[72px] w-full items-center gap-3.5 px-3 text-left hover:bg-hover"
+          >
+            <span className="inline-flex size-[49px] shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg">
+              <Users className="size-6" strokeWidth={1.75} />
+            </span>
+            <span className="min-w-0 flex-1 self-stretch border-b border-line py-[13px]">
+              <span className="block text-[17px] text-fg">New group</span>
+            </span>
+          </button>
+        )}
+        <PeopleStatus text={text} search={search} idle={onNewGroup ? null : undefined} />
         <ul>
           {search.people.map((user) => (
             <PersonRow
               key={user.id}
               user={user}
-              pending={pendingId === user.id}
-              disabled={pendingId !== null}
-              onPick={async (u) => {
-                if (await start(u)) {
-                  onDone();
-                }
+              onPick={(u) => {
+                open(u);
+                onDone();
               }}
             />
           ))}
@@ -95,7 +111,7 @@ function NewGroup({ onDone }: { onDone: () => void }) {
     setError(null);
     try {
       const created = await chatApi.createGroup(title.trim(), members.map((m) => m.id));
-      await queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
+      upsertConversation(queryClient, created.conversation, true);
       onDone();
       router.push(`/chats/${created.conversation.id}`);
     } catch (e) {
@@ -112,7 +128,7 @@ function NewGroup({ onDone }: { onDone: () => void }) {
           <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={128} required autoFocus />
         </Field>
         {members.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="Members">
+          <ul className="wa-scroll flex max-h-24 flex-wrap gap-2 overflow-y-auto" aria-label="Members">
             {members.map((member) => (
               <li key={member.id} className="flex items-center gap-1.5 rounded-full bg-chip py-1 pl-1 pr-2 text-sm text-chip-fg">
                 <Avatar name={member.displayName} seed={member.id} className="size-6 text-[10px]" />

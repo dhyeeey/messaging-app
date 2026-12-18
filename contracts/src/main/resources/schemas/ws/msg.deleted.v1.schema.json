@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:messaging:schemas:ws:msg.deleted:v1",
+  "title": "msg.deleted (server -> client) payload",
+  "description": "d of msg.deleted: the tombstone after a soft-delete. Same shape as a MessageView with deletedAt set and body/payload null. History endpoints omit deleted messages; /changes still returns this so catch-up can remove them from the client window.",
+  "type": "object",
+  "required": ["id", "conversationId", "seq", "modSeq", "senderId", "clientMsgId", "type", "sentAt", "deletedAt"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "conversationId": { "type": "string", "format": "uuid" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "modSeq": { "type": "integer", "minimum": 1 },
+    "senderId": { "type": "string", "format": "uuid" },
+    "clientMsgId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "enum": ["TEXT", "IMAGE", "VIDEO", "AUDIO", "FILE", "SYSTEM"] },
+    "body": { "type": ["string", "null"] },
+    "payload": { "type": ["object", "null"] },
+    "replyToMessageId": { "type": ["string", "null"], "format": "uuid" },
+    "forwardedFromConversationId": { "type": ["string", "null"], "format": "uuid" },
+    "forwardedFromMessageId": { "type": ["string", "null"], "format": "uuid" },
+    "sentAt": { "type": "string", "format": "date-time" },
+    "editedAt": { "type": ["string", "null"], "format": "date-time" },
+    "deletedAt": { "type": "string", "format": "date-time" }
+  }
+}

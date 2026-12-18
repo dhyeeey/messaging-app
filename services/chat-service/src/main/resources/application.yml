@@ -29,6 +29,8 @@ spring:
     enabled: false
     change-log: classpath:db/changelog/db.changelog-master.xml
     default-schema: chat
+  jooq:
+    sql-dialect: POSTGRES
   data:
     redis:
       host: ${VALKEY_HOST:localhost}

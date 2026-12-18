@@ -1,17 +1,38 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Ban,
+  BellOff,
+  CheckSquare,
   ChevronDown,
+  CircleX,
   Copy,
+  Download,
   EllipsisVertical,
+  Eraser,
+  Flag,
+  Forward,
+  Heart,
   Info,
+  Link2,
+  ListPlus,
+  Mic,
+  Paintbrush,
+  Paperclip,
+  Phone,
+  PhoneCall,
+  Pin,
   Reply,
   RotateCw,
+  Search,
   SendHorizontal,
   Smile,
-  CircleX,
+  Star,
+  Timer,
+  Trash2,
+  Video,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -31,8 +52,9 @@ import { EmojiPicker } from "@/components/emoji-picker";
 import { TickMark, tickFor, type Tick } from "@/components/ticks";
 import { Alert, Avatar, IconButton, Menu, Spinner, cn, useDismiss } from "@/components/ui";
 import { chatApi } from "@/lib/api/chat";
+import { CONVERSATIONS_QUERY_KEY, conversationQueryKey } from "@/lib/chat/conversations-cache";
 import { errorMessage } from "@/lib/api/client";
-import type { Conversation, Member, Message, UserView } from "@/lib/api/types";
+import type { Conversation, ConversationDetail, ConversationPage, Member, Message, UserView } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/session";
 import {
   conversationTitle,
@@ -57,10 +79,16 @@ export function ConversationView({ conversationId }: { conversationId: string })
   const { user } = useSession();
   const myId = user?.id ?? "";
   const router = useRouter();
-  const { sendMessage, retry, markRead, catchUp } = useRealtime();
+  const queryClient = useQueryClient();
+  const { sendMessage, deleteMessage, retry, markRead, catchUp } = useRealtime();
+  // Seed from the chat-list cache so switching never blanks to a white spinner (WA keeps chrome up).
+  const listed = queryClient
+    .getQueryData<ConversationPage>(CONVERSATIONS_QUERY_KEY)
+    ?.conversations.find((c) => c.id === conversationId);
   const detail = useQuery({
-    queryKey: ["conversation", conversationId],
+    queryKey: conversationQueryKey(conversationId),
     queryFn: () => chatApi.conversation(conversationId),
+    placeholderData: listed ? ({ conversation: listed, members: [] } satisfies ConversationDetail) : undefined,
   });
   const allPending = useChatStore((s) => s.pending);
   const cursors = useChatStore((s) => s.cursors[conversationId]);
@@ -106,13 +134,17 @@ export function ConversationView({ conversationId }: { conversationId: string })
     return () => useChatStore.getState().setActiveConversation(null);
   }, [conversationId]);
 
-  // Read up to the newest message the window holds; it moves down as the user scrolls towards the latest.
+  // Opening a chat marks it read. While the window is detached from the latest messages, only seqs in
+  // view are marked, so messages the user has not reached yet stay unread.
   const newestSeq = held?.newestSeq ?? 0;
+  const lastSeq = conversation?.lastSeq ?? 0;
+  const detached = Boolean(held?.hasMoreAfter);
   useEffect(() => {
-    if (newestSeq > 0) {
-      markRead(conversationId, newestSeq);
+    const upTo = detached ? newestSeq : Math.max(newestSeq, lastSeq);
+    if (upTo > 0) {
+      markRead(conversationId, upTo);
     }
-  }, [conversationId, newestSeq, markRead]);
+  }, [conversationId, newestSeq, lastSeq, detached, markRead]);
 
   function startReply(message: Message) {
     setReplyTo(message);
@@ -126,32 +158,27 @@ export function ConversationView({ conversationId }: { conversationId: string })
     ? Math.max(readUpTo, Math.min(...others.map((m) => cursors?.[m.userId]?.deliveredSeq ?? 0)))
     : 0;
 
-  if (detail.error) {
+  if (detail.error && !conversation) {
     return (
-      <div className="flex h-full items-center justify-center bg-app p-6">
+      <div className="flex h-full items-center justify-center bg-chat p-6">
         <Alert>{errorMessage(detail.error)}</Alert>
       </div>
     );
   }
-  if (!conversation) {
-    return (
-      <div className="flex h-full items-center justify-center bg-app text-muted">
-        <Spinner className="size-6" />
-      </div>
-    );
-  }
 
-  const title = conversationTitle(conversation, users);
-  const isGroup = conversation.type !== "DIRECT";
-  const peer = conversation.peerUserId ? users[conversation.peerUserId] : undefined;
-  const subtitle = isGroup
-    ? [
-        ...members.filter((m) => m.userId !== myId).map((m) => displayName(users, m.userId)),
-        ...(members.some((m) => m.userId === myId) ? ["You"] : []),
-      ].join(", ")
-    : peer?.username
-      ? `@${peer.username}`
-      : "Click here for contact info";
+  const title = conversation ? conversationTitle(conversation, users) : "…";
+  const isGroup = Boolean(conversation && conversation.type !== "DIRECT");
+  const peer = conversation?.peerUserId ? users[conversation.peerUserId] : undefined;
+  const subtitle = !conversation
+    ? ""
+    : isGroup
+      ? [
+          ...members.filter((m) => m.userId !== myId).map((m) => displayName(users, m.userId)),
+          ...(members.some((m) => m.userId === myId) ? ["You"] : []),
+        ].join(", ")
+      : peer?.username
+        ? `@${peer.username}`
+        : "Click here for contact info";
 
   const quoteFor = (id: string | null | undefined, local?: Message) =>
     id ? (
@@ -168,43 +195,88 @@ export function ConversationView({ conversationId }: { conversationId: string })
   return (
     <div className="relative flex h-full">
       <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
+        {/* WA chat header is white (not panel grey); action icons are solid #54656f, not faded. */}
+        <header className="flex h-[59px] shrink-0 items-center border-b border-[#e9edef] bg-white pl-4 pr-2 dark:border-line dark:bg-header">
           <Link
             href="/chats"
             aria-label="Back to chats"
-            className="inline-flex size-10 items-center justify-center rounded-full text-fg/80 hover:bg-hover md:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-full text-[#54656f] hover:bg-hover md:hidden"
           >
-            <ArrowLeft className="size-5" />
+            <ArrowLeft className="size-5" strokeWidth={2} />
           </Link>
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            aria-label="Profile details"
+            title="Profile details"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 text-left"
           >
-            <Avatar name={title} seed={conversation.id} group={isGroup} className="size-10" />
+            <Avatar name={title} seed={conversationId} group={isGroup} className="size-10 text-sm" />
             <span className="min-w-0">
-              <span className="block truncate text-base font-medium">{title}</span>
-              <span className="block truncate text-xs text-muted">{subtitle}</span>
+              <span className="block truncate text-[16px] font-medium leading-5 text-[#111b21] dark:text-fg">{title}</span>
+              <span className="mt-0.5 block truncate text-[13px] leading-4 text-[#667781] dark:text-muted">{subtitle}</span>
             </span>
           </button>
-          <Menu
-            label="Chat menu"
-            trigger={<EllipsisVertical className="size-5 text-fg/80" />}
-            items={[
-              {
-                label: isGroup ? "Group info" : "Contact info",
-                icon: <Info />,
-                onSelect: () => setInfoOpen(true),
-              },
-              { label: "Close chat", icon: <CircleX />, onSelect: () => router.push("/chats") },
-            ]}
-          />
+          <div className="flex shrink-0 items-center gap-2.5">
+            {/* Stubs stay clickable visually — `disabled` would apply opacity-50 and wash them out. */}
+            <button
+              type="button"
+              aria-label="Video call"
+              title="Video call (not in this POC)"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-[#3b4a54] hover:bg-[#f5f6f6] dark:text-muted dark:hover:bg-hover"
+            >
+              <Video className="size-[24px]" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              aria-label="Voice call"
+              title="Voice call (not in this POC)"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-[#3b4a54] hover:bg-[#f5f6f6] dark:text-muted dark:hover:bg-hover"
+            >
+              <Phone className="size-[22px]" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              aria-label="Search"
+              title="Search in chat (not in this POC)"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-[#3b4a54] hover:bg-[#f5f6f6] dark:text-muted dark:hover:bg-hover"
+            >
+              <Search className="size-[22px]" strokeWidth={2} />
+            </button>
+            <Menu
+              label="Chat menu"
+              triggerClassName="size-10 cursor-pointer text-[#3b4a54] hover:bg-[#f5f6f6] dark:text-muted"
+              trigger={<EllipsisVertical className="size-[22px]" strokeWidth={2} />}
+              items={[
+                {
+                  label: isGroup ? "Group info" : "Contact info",
+                  icon: <Info />,
+                  onSelect: () => setInfoOpen(true),
+                },
+                { label: "Search", icon: <Search />, onSelect: () => undefined },
+                { label: "Select messages", icon: <CheckSquare />, onSelect: () => undefined },
+                { label: "Mute notifications", icon: <BellOff />, chevron: true, onSelect: () => undefined, dividerAfter: true },
+                { label: "Disappearing messages", icon: <Timer />, onSelect: () => undefined },
+                { label: "Chat theme", icon: <Paintbrush />, onSelect: () => undefined },
+                { label: "Add to favourites", icon: <Heart />, onSelect: () => undefined },
+                { label: "Add to list", icon: <ListPlus />, chevron: true, onSelect: () => undefined },
+                { label: "Export chat", icon: <Download />, onSelect: () => undefined, dividerAfter: true },
+                { label: "Close chat", icon: <CircleX />, onSelect: () => router.push("/chats") },
+                { label: "Send call link", icon: <Link2 />, onSelect: () => undefined },
+                { label: "New group call", icon: <PhoneCall />, onSelect: () => undefined, dividerAfter: true },
+                { label: "Report", icon: <Flag />, onSelect: () => undefined },
+                { label: "Block", icon: <Ban />, onSelect: () => undefined },
+                { label: "Clear chat", icon: <Eraser />, onSelect: () => undefined },
+                { label: "Delete chat", icon: <Trash2 />, danger: true, onSelect: () => undefined },
+              ]}
+            />
+          </div>
         </header>
 
         <div className="wa-wallpaper relative flex min-h-0 flex-1 flex-col">
           <div aria-hidden className="wa-doodle pointer-events-none absolute inset-0" />
           <div className="relative min-h-0 flex-1">
-            <div ref={scroller} onScroll={onScroll} className="wa-scroll h-full overflow-y-auto py-3">
+            <div ref={scroller} onScroll={onScroll} className="wa-scroll h-full overflow-y-auto py-3 pb-6">
               {(loading === "before" || (held?.hasMoreBefore && messages.length > 0)) && (
                 <div className="flex justify-center py-2 text-muted">
                   <Spinner />
@@ -248,11 +320,18 @@ export function ConversationView({ conversationId }: { conversationId: string })
                           message={message}
                           mine={message.senderId === myId}
                           isGroup={isGroup}
+                          canDelete={!isGroup || message.senderId === myId}
                           firstInRun={firstInRun}
                           senderName={displayName(users, message.senderId)}
                           tick={tickFor(message.seq, deliveredUpTo, readUpTo)}
                           quote={quoteFor(message.replyToMessageId)}
                           onReply={() => startReply(message)}
+                          onDelete={() => {
+                            if (replyTo?.id === message.id) {
+                              setReplyTo(null);
+                            }
+                            deleteMessage(conversationId, message.id);
+                          }}
                         />
                       )}
                     </Fragment>
@@ -294,36 +373,29 @@ export function ConversationView({ conversationId }: { conversationId: string })
             )}
           </div>
 
-          <div className="relative px-3 pb-3 pt-1 md:px-[4%]">
-            {conversation.active ? (
+          {/* No top padding — that was the beige strip above the bar. Gap comes from message-list pb. */}
+          <div className="relative z-10 shrink-0 bg-transparent px-3 pb-3 pt-0 md:px-4">
+            {conversation && !conversation.active ? (
+              <p className="rounded-full bg-white px-4 py-3 text-center text-sm text-muted shadow-sm dark:bg-panel">
+                You can&apos;t send messages to this group because you&apos;re no longer a member.
+              </p>
+            ) : (
               <Composer
                 inputRef={composerInput}
-                reply={
-                  replyTo && (
-                    <div className="flex items-start gap-2 px-2 pt-2">
-                      <div className="min-w-0 flex-1">{quoteFor(replyTo.id, replyTo)}</div>
-                      <IconButton label="Cancel reply" onClick={() => setReplyTo(null)} className="size-8">
-                        <X className="size-4" />
-                      </IconButton>
-                    </div>
-                  )
-                }
+                reply={replyTo ? quoteFor(replyTo.id, replyTo) : null}
+                onCancelReply={replyTo ? () => setReplyTo(null) : undefined}
                 onSend={(body) => {
                   followLatest();
                   sendMessage(conversationId, body, replyTo?.id);
                   setReplyTo(null);
                 }}
               />
-            ) : (
-              <p className="rounded-2xl bg-panel p-4 text-center text-sm text-muted shadow-sm">
-                You can&apos;t send messages to this group because you&apos;re no longer a member.
-              </p>
             )}
           </div>
         </div>
       </section>
 
-      {infoOpen && (
+      {infoOpen && conversation && (
         <InfoPanel
           conversation={conversation}
           title={title}
@@ -339,8 +411,10 @@ export function ConversationView({ conversationId }: { conversationId: string })
 
 function DaySeparator({ label }: { label: string }) {
   return (
-    <li className="sticky top-1 z-10 flex justify-center py-2">
-      <span className="rounded-lg bg-system px-3 py-1 text-xs text-muted shadow-sm">{label}</span>
+    <li className="sticky top-2 z-10 flex justify-center py-3">
+      <span className="rounded-[7.5px] bg-[#e1f2fa] px-[12px] py-[5px] text-[12.5px] font-medium leading-none text-[#54656f] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] dark:bg-system dark:text-muted">
+        {label}
+      </span>
     </li>
   );
 }
@@ -413,13 +487,13 @@ function Quote({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className="block w-full overflow-hidden rounded-md border-l-4 bg-quote px-2 py-1 text-left disabled:cursor-default"
+      className="block w-full overflow-hidden rounded-md border-l-[4px] bg-[#f0f2f5] px-2.5 py-1.5 text-left disabled:cursor-default dark:bg-quote"
       style={{ borderColor: accent }}
     >
-      <span className="block truncate text-xs font-medium" style={{ color: accent }}>
+      <span className="block truncate text-[13px] font-medium leading-[18px]" style={{ color: accent }}>
         {name}
       </span>
-      <span className="line-clamp-2 text-xs text-muted">{text}</span>
+      <span className="mt-0.5 line-clamp-2 text-[13px] leading-[18px] text-[#667781] dark:text-muted">{text}</span>
     </button>
   );
 }
@@ -455,7 +529,7 @@ function BubbleRow({
   return (
     <li
       data-seq={seq}
-      className={cn("flex px-[3%] md:px-[6%]", mine ? "justify-end" : "justify-start", firstInRun ? "mt-2.5" : "mt-0.5")}
+      className={cn("flex px-3 md:px-5", mine ? "justify-end" : "justify-start", firstInRun ? "mt-2.5" : "mt-0.5")}
     >
       {avatar}
       {children}
@@ -464,29 +538,32 @@ function BubbleRow({
 }
 
 const BUBBLE =
-  "group relative max-w-[85%] rounded-lg px-2 pb-1.5 pt-1.5 text-[14.5px] leading-[19px] text-fg shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] md:max-w-[65%]";
+  "group relative max-w-[90%] rounded-[7.5px] px-[9px] pb-[8px] pt-[6px] text-[14.2px] leading-[19px] text-[#111b21] shadow-[0_1px_0.5px_rgb(11_20_26/0.13)] dark:text-fg md:max-w-[80%]";
 
 function MessageBubble({
   message,
   mine,
   isGroup,
+  canDelete,
   firstInRun,
   senderName,
   tick,
   quote,
   onReply,
+  onDelete,
 }: {
   message: Message;
   mine: boolean;
   isGroup: boolean;
+  canDelete: boolean;
   firstInRun: boolean;
   senderName: string;
   tick: Tick;
   quote: ReactNode;
   onReply: () => void;
+  onDelete: () => void;
 }) {
   const showSender = isGroup && !mine && firstInRun;
-  const deleted = Boolean(message.deletedAt);
   const text = messageText(message, {});
   const avatar =
     isGroup && !mine ? (
@@ -507,20 +584,26 @@ function MessageBubble({
         )}
       >
         {firstInRun && <BubbleTail mine={mine} />}
-        {!deleted && <BubbleActions mine={mine} text={message.body ?? ""} onReply={onReply} />}
+        <BubbleActions
+          mine={mine}
+          text={message.body ?? ""}
+          canDelete={canDelete}
+          onReply={onReply}
+          onDelete={onDelete}
+        />
         {showSender && (
           <div className="mb-0.5 truncate text-[13px] font-medium" style={{ color: senderColor(message.senderId) }}>
             {senderName}
           </div>
         )}
         {quote && <div className="mb-1">{quote}</div>}
-        <div className={cn("whitespace-pre-wrap break-words", deleted && "italic text-muted")}>
+        <div className="whitespace-pre-wrap break-words">
           {text}
           {/* Reserves room so the last line never runs under the time. */}
           <span aria-hidden className={cn("inline-block", mine ? "w-[72px]" : "w-[52px]", message.editedAt && "!w-[110px]")} />
         </div>
         <span className="absolute bottom-1 right-2 flex items-center gap-1 text-[11px] leading-none text-muted">
-          {message.editedAt && !deleted && <span>Edited</span>}
+          {message.editedAt && <span>Edited</span>}
           {formatClock(message.sentAt)}
           {mine && <TickMark tick={tick} />}
         </span>
@@ -529,10 +612,67 @@ function MessageBubble({
   );
 }
 
-function BubbleActions({ mine, text, onReply }: { mine: boolean; text: string; onReply: () => void }) {
+function BubbleActions({
+  mine,
+  text,
+  canDelete,
+  onReply,
+  onDelete,
+}: {
+  mine: boolean;
+  text: string;
+  canDelete: boolean;
+  onReply: () => void;
+  onDelete: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLUListElement>(null);
   useDismiss(open, root, () => setOpen(false));
+
+  useEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    const place = () => {
+      const triggerEl = root.current;
+      const menuEl = panel.current;
+      if (!triggerEl || !menuEl) {
+        return;
+      }
+      const rect = triggerEl.getBoundingClientRect();
+      const menuW = menuEl.offsetWidth;
+      const menuH = menuEl.offsetHeight;
+      const pad = 8;
+      // Prefer below the chevron; flip above when near the composer / viewport bottom.
+      let top = rect.bottom + 4;
+      if (top + menuH > window.innerHeight - pad) {
+        top = Math.max(pad, rect.top - menuH - 4);
+      }
+      let left = mine ? rect.right - menuW : rect.left;
+      left = Math.min(Math.max(pad, left), window.innerWidth - menuW - pad);
+      setCoords({ top, left });
+    };
+    place();
+    const id = requestAnimationFrame(place);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, mine, canDelete]);
+
+  // Width hugs longest label; each row is inset + rounded (WA hover chip, not edge-to-edge).
+  const row =
+    "flex h-[36px] w-full cursor-pointer items-center gap-3 whitespace-nowrap rounded-lg px-3 text-left text-[14.5px] leading-5 text-[#111b21] hover:bg-[#f5f6f6] dark:text-fg dark:hover:bg-hover";
+  const icon = "size-[17px] shrink-0 text-[#54656f] dark:text-muted";
+  const item = "list-none px-1.5";
+  const divider = <li role="separator" className="mx-3 my-1.5 h-px list-none bg-[#e9edef] dark:bg-line" />;
+
   return (
     <div ref={root} className="absolute right-1 top-1 z-10">
       <button
@@ -548,8 +688,17 @@ function BubbleActions({ mine, text, onReply }: { mine: boolean; text: string; o
         <ChevronDown className="size-4" />
       </button>
       {open && (
-        <ul role="menu" className="absolute right-0 top-full z-30 mt-1 min-w-36 rounded-xl bg-panel py-2 shadow-lg ring-1 ring-line">
-          <li role="none">
+        <ul
+          ref={panel}
+          role="menu"
+          style={
+            coords
+              ? { position: "fixed", top: coords.top, left: coords.left, visibility: "visible" }
+              : { position: "fixed", top: 0, left: 0, visibility: "hidden" }
+          }
+          className="z-[60] w-max overflow-hidden rounded-[8px] bg-white py-1.5 shadow-[0_2px_5px_0_rgb(11_20_26/0.26),0_2px_10px_0_rgb(11_20_26/0.16)] dark:bg-panel"
+        >
+          <li role="none" className={item}>
             <button
               type="button"
               role="menuitem"
@@ -557,12 +706,12 @@ function BubbleActions({ mine, text, onReply }: { mine: boolean; text: string; o
                 setOpen(false);
                 onReply();
               }}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-hover"
+              className={row}
             >
-              <Reply className="size-4 text-muted" /> Reply
+              <Reply className={icon} strokeWidth={1.75} /> Reply
             </button>
           </li>
-          <li role="none">
+          <li role="none" className={item}>
             <button
               type="button"
               role="menuitem"
@@ -570,11 +719,50 @@ function BubbleActions({ mine, text, onReply }: { mine: boolean; text: string; o
                 setOpen(false);
                 void navigator.clipboard?.writeText(text);
               }}
-              className="flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-hover"
+              className={row}
             >
-              <Copy className="size-4 text-muted" /> Copy
+              <Copy className={icon} strokeWidth={1.75} /> Copy
             </button>
           </li>
+          <li role="none" className={item}>
+            <button type="button" role="menuitem" onClick={() => setOpen(false)} className={row}>
+              <Forward className={icon} strokeWidth={1.75} /> Forward
+            </button>
+          </li>
+          <li role="none" className={item}>
+            <button type="button" role="menuitem" onClick={() => setOpen(false)} className={row}>
+              <Pin className={icon} strokeWidth={1.75} /> Pin
+            </button>
+          </li>
+          <li role="none" className={item}>
+            <button type="button" role="menuitem" onClick={() => setOpen(false)} className={row}>
+              <Star className={icon} strokeWidth={1.75} /> Star
+            </button>
+          </li>
+          {divider}
+          <li role="none" className={item}>
+            <button type="button" role="menuitem" onClick={() => setOpen(false)} className={row}>
+              <Flag className={icon} strokeWidth={1.75} /> Report
+            </button>
+          </li>
+          {canDelete && (
+            <>
+              {divider}
+              <li role="none" className={item}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onDelete();
+                  }}
+                  className={cn(row, "text-[#ea0038] hover:bg-[#f5f6f6] dark:text-[#ea0038]")}
+                >
+                  <Trash2 className="size-[17px] shrink-0" strokeWidth={1.75} /> Delete
+                </button>
+              </li>
+            </>
+          )}
         </ul>
       )}
     </div>
@@ -628,10 +816,12 @@ function PendingBubble({
 function Composer({
   inputRef,
   reply,
+  onCancelReply,
   onSend,
 }: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   reply: ReactNode;
+  onCancelReply?: () => void;
   onSend: (body: string) => void;
 }) {
   const [body, setBody] = useState("");
@@ -640,6 +830,7 @@ function Composer({
   useDismiss(emojiOpen, emojiRoot, () => setEmojiOpen(false));
   const tooLong = encoder.encode(body).length > MAX_BODY_BYTES;
   const canSend = body.trim().length > 0 && !tooLong;
+  const replying = Boolean(reply);
 
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -680,43 +871,90 @@ function Composer({
 
   return (
     <form
-      className={cn("rounded-[26px] bg-panel shadow-sm ring-1 ring-line", tooLong && "ring-red-400")}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      {reply}
-      <div className="flex items-end gap-1 px-2 py-1.5">
-        <div ref={emojiRoot} className="relative">
-          <IconButton label="Emoji" onClick={() => setEmojiOpen((v) => !v)} className={cn(emojiOpen && "text-primary")}>
-            <Smile className="size-6" />
-          </IconButton>
-          {emojiOpen && (
-            <div className="absolute bottom-full left-0 z-30 mb-3">
-              <EmojiPicker onPick={insertEmoji} />
-            </div>
+      {/* WA: one white card. Reply inset clears the corner radius so the quote can’t square-notch the curve. */}
+      <div
+        className={cn(
+          "flex min-w-0 flex-col overflow-hidden bg-white shadow-[0_1px_3px_rgb(11_20_26/0.08)] dark:bg-panel",
+          replying ? "rounded-[16px]" : "rounded-full",
+          tooLong && "ring-1 ring-red-400",
+        )}
+      >
+        {replying && (
+          <div className="flex items-center gap-1 px-3 pb-1 pt-3">
+            <div className="min-w-0 flex-1 overflow-hidden rounded-md">{reply}</div>
+            <button
+              type="button"
+              aria-label="Cancel reply"
+              title="Cancel reply"
+              onClick={onCancelReply}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[#54656f] hover:bg-[#f0f2f5] dark:text-muted dark:hover:bg-hover"
+            >
+              <X className="size-5" strokeWidth={1.75} />
+            </button>
+          </div>
+        )}
+        <div className={cn("flex min-h-[52px] items-end gap-0.5 px-2 py-1", replying && "pt-0")}>
+          <button
+            type="button"
+            aria-label="Attach"
+            title="Attach (not in this POC)"
+            className="mb-px inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#54656f] hover:bg-[#f0f2f5] dark:text-muted dark:hover:bg-hover"
+          >
+            <Paperclip className="size-[24px]" strokeWidth={1.6} />
+          </button>
+          <div ref={emojiRoot} className="relative shrink-0">
+            <button
+              type="button"
+              aria-label="Emojis, GIFs, Stickers"
+              onClick={() => setEmojiOpen((v) => !v)}
+              className={cn(
+                "mb-px inline-flex size-10 items-center justify-center rounded-full text-[#54656f] hover:bg-[#f0f2f5] dark:text-muted dark:hover:bg-hover",
+                emojiOpen && "text-primary",
+              )}
+            >
+              <Smile className="size-[24px]" strokeWidth={1.5} />
+            </button>
+            {emojiOpen && (
+              <div className="absolute bottom-full left-0 z-30 mb-3">
+                <EmojiPicker onPick={insertEmoji} />
+              </div>
+            )}
+          </div>
+          <textarea
+            ref={inputRef}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={onKeyDown}
+            rows={1}
+            placeholder="Type a message"
+            aria-label="Message"
+            className="wa-scroll max-h-40 min-h-[42px] flex-1 resize-none bg-transparent py-[11px] pl-1 pr-2 text-[15px] leading-[20px] text-[#111b21] placeholder:text-[#667781] focus:outline-none dark:text-fg dark:placeholder:text-muted"
+          />
+          {canSend ? (
+            <button
+              type="submit"
+              aria-label="Send"
+              title={tooLong ? "Message is too long" : "Send"}
+              className="mb-px inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg"
+            >
+              <SendHorizontal className="size-[18px]" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Voice message"
+              title="Voice message (not in this POC)"
+              className="mb-px inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#54656f] hover:bg-[#f0f2f5] dark:text-muted dark:hover:bg-hover"
+            >
+              <Mic className="size-[24px]" strokeWidth={1.6} />
+            </button>
           )}
         </div>
-        <textarea
-          ref={inputRef}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={onKeyDown}
-          rows={1}
-          placeholder="Type a message"
-          aria-label="Message"
-          className="wa-scroll max-h-40 min-h-10 flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] leading-5 text-fg placeholder:text-muted focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!canSend}
-          aria-label="Send"
-          title={tooLong ? "Message is too long" : "Send"}
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg transition-opacity disabled:opacity-40"
-        >
-          <SendHorizontal className="size-5" />
-        </button>
       </div>
     </form>
   );
@@ -751,7 +989,7 @@ function InfoPanel({
 
   return (
     <aside className="absolute inset-0 z-20 flex flex-col bg-panel lg:static lg:w-[380px] lg:shrink-0 lg:border-l lg:border-line">
-      <header className="flex h-16 shrink-0 items-center gap-4 px-3">
+      <header className="flex h-[60px] shrink-0 items-center gap-4 bg-header px-3">
         <IconButton label="Close" onClick={onClose}>
           <X className="size-5" />
         </IconButton>

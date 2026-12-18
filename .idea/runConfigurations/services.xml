@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="services" type="CompoundRunConfigurationType">
+    <toRun name="auth-service" type="SpringBootApplicationConfigurationType" />
+    <toRun name="chat-api" type="SpringBootApplicationConfigurationType" />
+    <toRun name="chat-worker" type="SpringBootApplicationConfigurationType" />
+    <toRun name="ws-gateway" type="SpringBootApplicationConfigurationType" />
+    <method v="2" />
+  </configuration>
+</component>

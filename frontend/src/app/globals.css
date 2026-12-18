@@ -3,8 +3,13 @@
 /* Dark mode follows the `dark` class on <html> (set before paint by the script in app/layout.tsx). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Colors from WhatsApp Web stylesheet dump (UmJCRm6zZtbGRLM5ENHN5k42TArN0cz4c.css)
+ * and light-theme screenshots. Product name stays Messaging — no WhatsApp trademarks.
+ */
 :root {
-  --wa-app: #f7f5f3;
+  --wa-app: #f0f2f5;
+  --wa-shell: #f0f2f5;
   --wa-panel: #ffffff;
   --wa-surface: #f0f2f5;
   --wa-hover: #f5f6f6;
@@ -12,11 +17,11 @@
   --wa-line: #e9edef;
   --wa-fg: #111b21;
   --wa-muted: #667781;
-  --wa-primary: #1daa61;
-  --wa-primary-strong: #178f51;
+  --wa-primary: #00a884;
+  --wa-primary-strong: #008069;
   --wa-primary-fg: #ffffff;
-  --wa-chip: #d9fdd3;
-  --wa-chip-fg: #15603e;
+  --wa-chip: #e7fce3;
+  --wa-chip-fg: #008069;
   --wa-bubble-in: #ffffff;
   --wa-bubble-out: #d9fdd3;
   --wa-quote: rgb(11 20 26 / 0.05);
@@ -24,11 +29,18 @@
   --wa-tick: #53bdeb;
   --wa-chat: #efeae2;
   --wa-doodle: rgb(0 0 0 / 0.06);
-  --wa-banner: #1daa61;
+  --wa-banner: #008069;
+  --wa-rail: #f0f2f5;
+  --wa-composer: #f0f2f5;
+  --wa-header: #f0f2f5;
+  --wa-search: #f0f2f5;
+  --wa-navbar-width: 64px;
+  --font-wa: "Segoe UI", "Helvetica Neue", Helvetica, "Lucida Grande", Arial, "Ubuntu", "Cantarell", "Fira Sans", sans-serif;
 }
 
 .dark {
-  --wa-app: #161717;
+  --wa-app: #0b141a;
+  --wa-shell: #111b21;
   --wa-panel: #111b21;
   --wa-surface: #202c33;
   --wa-hover: #202c33;
@@ -36,11 +48,11 @@
   --wa-line: #222d34;
   --wa-fg: #e9edef;
   --wa-muted: #8696a0;
-  --wa-primary: #21c063;
-  --wa-primary-strong: #1daa61;
-  --wa-primary-fg: #0b141a;
-  --wa-chip: #103529;
-  --wa-chip-fg: #d9fdd3;
+  --wa-primary: #00a884;
+  --wa-primary-strong: #027a55;
+  --wa-primary-fg: #111b21;
+  --wa-chip: #0a3731;
+  --wa-chip-fg: #00a884;
   --wa-bubble-in: #202c33;
   --wa-bubble-out: #005c4b;
   --wa-quote: rgb(255 255 255 / 0.06);
@@ -48,11 +60,16 @@
   --wa-tick: #53bdeb;
   --wa-chat: #0b141a;
   --wa-doodle: rgb(255 255 255 / 0.04);
-  --wa-banner: #103529;
+  --wa-banner: #008069;
+  --wa-rail: #202c33;
+  --wa-composer: #202c33;
+  --wa-header: #202c33;
+  --wa-search: #202c33;
 }
 
 @theme inline {
   --color-app: var(--wa-app);
+  --color-shell: var(--wa-shell);
   --color-panel: var(--wa-panel);
   --color-surface: var(--wa-surface);
   --color-hover: var(--wa-hover);
@@ -72,26 +89,78 @@
   --color-tick: var(--wa-tick);
   --color-chat: var(--wa-chat);
   --color-banner: var(--wa-banner);
+  --color-rail: var(--wa-rail);
+  --color-composer: var(--wa-composer);
+  --color-header: var(--wa-header);
+  --color-search: var(--wa-search);
+  --font-sans: var(--font-wa);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
 body {
   height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 body {
-  @apply bg-app text-fg antialiased;
+  background: var(--wa-app);
+  color: var(--wa-fg);
+  font-family: var(--font-wa);
+  font-size: 14.5px;
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Chat background: a flat color plus a faint doodle layer (an element with this class, drawn by the mask). */
+#__next,
+body > div {
+  height: 100%;
+}
+
+/* Edge-to-edge app chrome — no floating inset. */
+.wa-shell,
+.wa-shell-inner {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--wa-shell);
+}
+
+.wa-wallpaper {
+  background-color: var(--wa-chat);
+}
+
 .wa-doodle {
   background-color: var(--wa-doodle);
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 22h22a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H28l-8 6v-6h-2a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z'/%3E%3Ccircle cx='112' cy='30' r='10'/%3E%3Cpath d='M107 28h.01M117 28h.01M107 34q5 4 10 0'/%3E%3Cpath d='M70 80l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M130 100c-4-6-14-4-14 4 0 7 14 14 14 14s14-7 14-14c0-8-10-10-14-4z'/%3E%3Cpath d='M22 112l14 22M36 112l-14 22'/%3E%3Ccircle cx='80' cy='140' r='4'/%3E%3Cpath d='M96 54h20M106 44v20'/%3E%3C/svg%3E");
-  mask-size: 160px 160px;
+  mask-size: 340px 340px;
+  opacity: 0.45;
 }
 
-/* Thin scrollbars like WhatsApp Web. */
+.dark .wa-doodle {
+  opacity: 0.55;
+}
+
 .wa-scroll {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--wa-muted) 40%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--wa-muted) 35%, transparent) transparent;
+}
+
+.wa-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.wa-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--wa-muted) 35%, transparent);
+  border-radius: 3px;
 }

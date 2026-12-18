@@ -15,7 +15,9 @@ pom.xml.versionsBackup
 release.properties
 
 # ---------- IDEs ----------
-.idea/
+.idea/*
+!.idea/runConfigurations/
+!.idea/runConfigurations/**
 *.iml
 *.ipr
 *.iws

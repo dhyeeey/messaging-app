@@ -28,8 +28,9 @@ public record AuthProperties(
     }
 
     /**
-     * @param delivery {@code disabled} (no SMS provider: phone sign-up and phone verification are rejected) or
-     *                 {@code log} (local development only)
+     * @param delivery {@code disabled} (no SMS provider: phone verification is rejected), {@code mailpit}
+     *                 (SMS delivered as email through {@code spring.mail}, local development only) or {@code log}
+     *                 (local development only)
      */
     public record Sms(String delivery) {
 

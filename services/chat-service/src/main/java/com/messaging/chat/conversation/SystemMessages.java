@@ -1,6 +1,7 @@
 package com.messaging.chat.conversation;
 
 import com.messaging.chat.domain.ConversationRepository;
+import com.messaging.chat.domain.ConversationSql;
 import com.messaging.chat.domain.Message;
 import com.messaging.chat.domain.MessageRepository;
 import com.messaging.chat.domain.MessageType;
@@ -24,11 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class SystemMessages {
 
     private final ConversationRepository conversations;
+    private final ConversationSql conversationSql;
     private final MessageRepository messages;
     private final IdGenerator ids;
 
-    SystemMessages(ConversationRepository conversations, MessageRepository messages, IdGenerator ids) {
+    SystemMessages(ConversationRepository conversations, ConversationSql conversationSql, MessageRepository messages,
+                   IdGenerator ids) {
         this.conversations = conversations;
+        this.conversationSql = conversationSql;
         this.messages = messages;
         this.ids = ids;
     }
@@ -37,10 +41,10 @@ public class SystemMessages {
     @Transactional(propagation = Propagation.MANDATORY)
     public long append(UUID conversationId, UUID actorId, SystemEvent event, Map<String, Object> details,
                        Instant now) {
-        // The native UPDATE below must see a conversation and members persisted earlier in this transaction.
+        // The SQL UPDATE below must see a conversation and members persisted earlier in this transaction.
         conversations.flush();
         UUID messageId = ids.newId();
-        SeqAllocation allocation = conversations.allocateMessageSeq(conversationId, messageId, actorId, now);
+        SeqAllocation allocation = conversationSql.allocateMessageSeq(conversationId, messageId, actorId, now);
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("event", event.name());
@@ -50,16 +54,16 @@ public class SystemMessages {
         Message message = Message.builder()
                 .conversationId(conversationId)
                 .messageId(messageId)
-                .seq(allocation.getSeq())
+                .seq(allocation.seq())
                 .senderId(actorId)
                 .clientMsgId(ids.newId())
                 .type(MessageType.SYSTEM)
                 .payload(payload)
                 .sentAt(now)
                 .build();
-        message.touch(allocation.getEventSeq());
+        message.touch(allocation.eventSeq());
         messages.save(message);
-        return allocation.getSeq();
+        return allocation.seq();
     }
 
     public static List<String> ids(Collection<UUID> userIds) {

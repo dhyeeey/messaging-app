@@ -1,5 +1,7 @@
 package com.messaging.gateway.connection;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +16,12 @@ public class ConnectionRegistry {
 
     private final Map<String, Connection> byConnId = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> bySessionId = new ConcurrentHashMap<>();
+
+    public ConnectionRegistry(MeterRegistry meters) {
+        Gauge.builder("gateway.connections.active", this, registry -> registry.byConnId.size())
+                .description("WebSocket connections held by this gateway pod")
+                .register(meters);
+    }
 
     void add(Connection connection) {
         byConnId.put(connection.connId(), connection);

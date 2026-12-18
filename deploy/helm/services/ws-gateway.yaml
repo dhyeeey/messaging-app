@@ -1,0 +1,62 @@
+fullnameOverride: ws-gateway
+
+image:
+  repository: messaging/ws-gateway
+  tag: dev
+
+service:
+  port: 8083
+  sessionAffinity: None
+
+replicaCount: 2
+gatewayIdFromPodName: true
+terminationGracePeriodSeconds: 60
+
+lifecycle:
+  preStop:
+    exec:
+      command: ["sh", "-c", "sleep 5"]
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 16
+  targetCPUUtilizationPercentage: 70
+
+# Optional: switch HPA off and let KEDA scale on gateway_connections_active once Prometheus exists.
+keda:
+  enabled: false
+  minReplicaCount: 2
+  maxReplicaCount: 32
+  cpu:
+    enabled: true
+    value: "70"
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc:9090
+        metricName: gateway_connections_active
+        query: sum(gateway_connections_active)
+        threshold: "2000"
+
+env:
+  PORT: "8083"
+  KAFKA_BOOTSTRAP: messaging-kafka-kafka-bootstrap:9092
+  KAFKA_TOPIC_REPLICAS: "3"
+  SPRING_KAFKA_ADMIN_AUTO_CREATE: "false"
+  VALKEY_HOST: messaging-valkey
+  VALKEY_PORT: "6379"
+  GATEWAY_ALLOWED_ORIGINS: https://messaging.example.com
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+
+migrate:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 1Gi

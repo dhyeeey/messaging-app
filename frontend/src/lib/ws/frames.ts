@@ -38,6 +38,7 @@ export type ServerFrame =
   | { t: "auth.ok"; d: z.infer<typeof AuthOkSchema> }
   | { t: "msg.ack"; d: MsgAck }
   | { t: "msg.new"; d: z.infer<typeof MessageSchema> }
+  | { t: "msg.deleted"; d: z.infer<typeof MessageSchema> }
   | { t: "receipt.update"; d: ReceiptUpdate }
   | { t: "error"; d: ErrorFrame }
   | { t: "resync"; d: Record<string, never> }
@@ -47,6 +48,7 @@ const payloadSchemas = {
   "auth.ok": AuthOkSchema,
   "msg.ack": MsgAckSchema,
   "msg.new": MessageSchema,
+  "msg.deleted": MessageSchema,
   "receipt.update": ReceiptUpdateSchema,
   error: ErrorFrameSchema,
   resync: z.object({}),
@@ -83,6 +85,11 @@ export interface MsgSendPayload {
   replyToMessageId?: string;
 }
 
+export interface MsgDeletePayload {
+  conversationId: string;
+  messageId: string;
+}
+
 export interface ReceiptPayload {
   conversationId: string;
   seq: number;
@@ -90,6 +97,7 @@ export interface ReceiptPayload {
 
 export type ClientFrame =
   | { t: "msg.send"; d: MsgSendPayload }
+  | { t: "msg.delete"; d: MsgDeletePayload }
   | { t: "receipt.delivered"; d: ReceiptPayload }
   | { t: "receipt.read"; d: ReceiptPayload }
   | { t: "ping"; d: Record<string, never> };

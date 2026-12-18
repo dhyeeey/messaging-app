@@ -17,9 +17,21 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let refreshInFlight: Promise<AuthResponse | null> | null = null;
 let sessionListener: ((session: AuthResponse | null) => void) | null = null;
+/** `undefined` = refresh has not finished in this JS context; `null` = confirmed signed out. */
+let sessionSnapshot: AuthResponse | null | undefined = undefined;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+}
+
+/** Last known session in this tab. Survives React remounts; wiped only on a full document reload. */
+export function getSessionSnapshot(): AuthResponse | null | undefined {
+  return sessionSnapshot;
+}
+
+export function rememberSession(session: AuthResponse | null): void {
+  sessionSnapshot = session;
+  accessToken = session?.accessToken ?? null;
 }
 
 /** Called whenever the session changes through a refresh (new token, or lost). */
@@ -35,18 +47,22 @@ export function refreshSession(): Promise<AuthResponse | null> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
-        const response = await fetch("/auth/refresh", { method: "POST", credentials: "same-origin" });
+        const response = await fetch("/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          signal: AbortSignal.timeout(8_000),
+        });
         if (!response.ok) {
-          accessToken = null;
+          rememberSession(null);
           sessionListener?.(null);
           return null;
         }
         const session = AuthResponseSchema.parse(await response.json());
-        accessToken = session.accessToken;
+        rememberSession(session);
         sessionListener?.(session);
         return session;
       } catch {
-        // Network error: keep the current state; the caller decides.
+        // Network / timeout: keep the current snapshot; the caller decides.
         return null;
       }
     })().finally(() => {

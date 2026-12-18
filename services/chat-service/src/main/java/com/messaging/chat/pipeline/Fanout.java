@@ -50,6 +50,15 @@ class Fanout {
         toMembers(result.memberIds(), sender, created);
     }
 
+    /**
+     * {@code msg.deleted} to every connection of every member, including the actor (other tabs need it).
+     * History omits tombstones; this frame (and {@code /changes}) is how open clients remove the bubble.
+     */
+    void messageDeleted(DeleteResult result) {
+        Frame deleted = frames.create(Frame.MSG_DELETED, MessageView.of(result.message()));
+        toMembers(result.memberIds(), null, deleted);
+    }
+
     /** {@code error} to the sending connection only. */
     void rejected(InboundHeaders sender, InboundMessageCommand command, CommandRejectedException rejection) {
         Frame error = frames.create(Frame.ERROR, new FramePayloads.Error(rejection.rejection().name(),
@@ -77,7 +86,9 @@ class Fanout {
         Map<String, List<String>> byGateway = new LinkedHashMap<>();
         for (List<PresenceEntry> entries : online.values()) {
             for (PresenceEntry entry : entries) {
-                if (entry.gatewayId().equals(exclude.gatewayId()) && entry.connId().equals(exclude.connId())) {
+                if (exclude != null
+                        && entry.gatewayId().equals(exclude.gatewayId())
+                        && entry.connId().equals(exclude.connId())) {
                     continue;
                 }
                 byGateway.computeIfAbsent(entry.gatewayId(), g -> new ArrayList<>()).add(entry.connId());

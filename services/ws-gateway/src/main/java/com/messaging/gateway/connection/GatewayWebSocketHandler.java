@@ -88,6 +88,7 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
         switch (frame.t()) {
             case FrameTypes.PING -> connection.send(frames.pong());
             case FrameTypes.MSG_SEND -> forwarder.messageSend(connection, frame);
+            case FrameTypes.MSG_DELETE -> forwarder.messageDelete(connection, frame);
             case FrameTypes.RECEIPT_DELIVERED, FrameTypes.RECEIPT_READ -> forwarder.receipt(connection, frame);
             default -> connection.send(frames.error(ErrorCode.UNSUPPORTED_TYPE,
                     "Unsupported frame type", frame.id(), null, null));

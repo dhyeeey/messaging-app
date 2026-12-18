@@ -18,19 +18,21 @@ public interface MessageRepository extends JpaRepository<Message, MessageId> {
     Optional<Message> findByConversationIdAndSenderIdAndClientMsgId(UUID conversationId, UUID senderId,
                                                                     UUID clientMsgId);
 
-    /** History page going backwards: {@code minSeq < seq < beforeSeq}, newest first. */
+    /** History page going backwards: {@code minSeq < seq < beforeSeq}, newest first. Soft-deleted rows are omitted. */
     @Query("""
             select m from Message m
-            where m.conversationId = :conversationId and m.seq > :minSeq and m.seq < :beforeSeq
+            where m.conversationId = :conversationId and m.deletedAt is null
+              and m.seq > :minSeq and m.seq < :beforeSeq
             order by m.seq desc
             """)
     List<Message> pageBefore(@Param("conversationId") UUID conversationId, @Param("minSeq") long minSeq,
                              @Param("beforeSeq") long beforeSeq, Limit limit);
 
-    /** History page going forwards: {@code afterSeq < seq <= maxSeq}, oldest first. */
+    /** History page going forwards: {@code afterSeq < seq <= maxSeq}, oldest first. Soft-deleted rows are omitted. */
     @Query("""
             select m from Message m
-            where m.conversationId = :conversationId and m.seq > :afterSeq and m.seq <= :maxSeq
+            where m.conversationId = :conversationId and m.deletedAt is null
+              and m.seq > :afterSeq and m.seq <= :maxSeq
             order by m.seq asc
             """)
     List<Message> pageAfter(@Param("conversationId") UUID conversationId, @Param("afterSeq") long afterSeq,

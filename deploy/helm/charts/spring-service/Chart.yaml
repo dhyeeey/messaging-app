@@ -1,0 +1,6 @@
+apiVersion: v2
+name: spring-service
+description: Reusable chart for one Spring Boot messaging workload (Deployment, Service, HPA/KEDA, PDB, optional migrate Job).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

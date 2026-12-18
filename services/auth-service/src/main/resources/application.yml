@@ -34,7 +34,7 @@ spring:
       host: ${VALKEY_HOST:localhost}
       port: ${VALKEY_PORT:6379}
   mail:
-    # Only used when messaging.auth.email.delivery=smtp.
+    # Only used when messaging.auth.email.delivery=smtp or messaging.auth.sms.delivery=mailpit.
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
     username: ${MAIL_USERNAME:}
@@ -78,7 +78,8 @@ messaging:
       delivery: ${AUTH_EMAIL_DELIVERY:log}
       from: ${MAIL_FROM:Messaging <no-reply@messaging.local>}
     sms:
-      # disabled = no SMS provider yet: phone sign-up and phone verification are rejected; log = local development
+      # disabled = no SMS provider yet: phone verification is rejected; mailpit = SMS sent as email to
+      # <digits>@sms.local through spring.mail (local development); log = local development
       delivery: ${AUTH_SMS_DELIVERY:disabled}
     jwt:
       private-key-path: ${JWT_PRIVATE_KEY_PATH:}

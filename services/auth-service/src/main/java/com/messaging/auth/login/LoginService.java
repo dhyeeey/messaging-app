@@ -4,6 +4,7 @@ import com.messaging.auth.api.dto.AuthDtos.LoginRequest;
 import com.messaging.auth.identity.Identifier;
 import com.messaging.auth.identity.IdentifierKind;
 import com.messaging.auth.identity.IdentifierNormalizer;
+import com.messaging.auth.identity.IdentityType;
 import com.messaging.auth.identity.User;
 import com.messaging.auth.identity.UserIdentityRepository;
 import com.messaging.auth.identity.UserRepository;
@@ -48,7 +49,7 @@ public class LoginService {
     public AuthResult login(LoginRequest request) {
         Identifier identifier;
         try {
-            identifier = normalizer.any(request.identifier());
+            identifier = normalizer.usernameOrEmail(request.identifier());
         } catch (ApiException e) {
             throw invalidCredentials();
         }
@@ -91,7 +92,7 @@ public class LoginService {
         if (identifier.kind() == IdentifierKind.USERNAME) {
             return users.findByUsername(identifier.value());
         }
-        return identities.findByTypeAndValueNormalized(identifier.identityType(), identifier.value())
+        return identities.findByTypeAndValueNormalized(IdentityType.EMAIL, identifier.value())
                 .flatMap(identity -> users.findById(identity.getUserId()));
     }
 

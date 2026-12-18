@@ -4,7 +4,6 @@ import com.messaging.auth.api.dto.AuthDtos.ChallengeResponse;
 import com.messaging.auth.api.dto.AuthDtos.ResetPasswordRequest;
 import com.messaging.auth.config.AuthProperties;
 import com.messaging.auth.delivery.CodeSender;
-import com.messaging.auth.delivery.PhoneAuthPolicy;
 import com.messaging.auth.identity.Identifier;
 import com.messaging.auth.identity.IdentifierKind;
 import com.messaging.auth.identity.IdentifierNormalizer;
@@ -22,16 +21,18 @@ import com.messaging.auth.otp.OtpService;
 import com.messaging.auth.session.RevocationReason;
 import com.messaging.auth.session.SessionService;
 import com.messaging.common.core.id.IdGenerator;
+import com.messaging.common.web.error.ApiException;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Forgot / reset password. "Forgot" always answers the same way, whether or not the account exists, so it
- * cannot be used to discover accounts. A successful reset logs out every device.
+ * Forgot / reset password. The code always goes to the account's verified email (D62). "Forgot" always
+ * answers the same way, whether or not the account exists, so it cannot be used to discover accounts.
+ * A successful reset logs out every device.
  */
 @Service
 public class PasswordResetService {
@@ -42,7 +43,6 @@ public class PasswordResetService {
     private final OtpChallengeRepository challenges;
     private final OtpService otpService;
     private final CodeSender codeSender;
-    private final PhoneAuthPolicy phoneAuth;
     private final PasswordHasher passwordHasher;
     private final SessionService sessions;
     private final TransactionTemplate tx;
@@ -52,16 +52,15 @@ public class PasswordResetService {
 
     public PasswordResetService(IdentifierNormalizer normalizer, UserRepository users,
                                 UserIdentityRepository identities, OtpChallengeRepository challenges,
-                                OtpService otpService, CodeSender codeSender, PhoneAuthPolicy phoneAuth,
-                                PasswordHasher passwordHasher, SessionService sessions, TransactionTemplate tx,
-                                IdGenerator ids, Clock clock, AuthProperties properties) {
+                                OtpService otpService, CodeSender codeSender, PasswordHasher passwordHasher,
+                                SessionService sessions, TransactionTemplate tx, IdGenerator ids, Clock clock,
+                                AuthProperties properties) {
         this.normalizer = normalizer;
         this.users = users;
         this.identities = identities;
         this.challenges = challenges;
         this.otpService = otpService;
         this.codeSender = codeSender;
-        this.phoneAuth = phoneAuth;
         this.passwordHasher = passwordHasher;
         this.sessions = sessions;
         this.tx = tx;
@@ -71,18 +70,19 @@ public class PasswordResetService {
     }
 
     public ChallengeResponse forgot(String rawIdentifier) {
-        Identifier identifier = normalizer.any(rawIdentifier);
+        Identifier identifier;
+        try {
+            identifier = normalizer.usernameOrEmail(rawIdentifier);
+        } catch (ApiException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_IDENTIFIER", "Enter your username or email.");
+        }
         Optional<Recipient> recipient = findRecipient(identifier);
         if (recipient.isEmpty()) {
             return decoy();
         }
         Recipient to = recipient.get();
-        if (to.channel() == OtpChannel.SMS && !phoneAuth.smsAvailable()) {
-            // No SMS provider: answer like any other request rather than revealing the account.
-            return decoy();
-        }
-        IssuedOtp otp = otpService.issue(to.channel(), to.target(), OtpPurpose.PASSWORD_RESET, to.user().getId(), null);
-        codeSender.sendCode(to.channel(), to.target(), OtpPurpose.PASSWORD_RESET, otp.code());
+        IssuedOtp otp = otpService.issue(OtpChannel.EMAIL, to.email(), OtpPurpose.PASSWORD_RESET, to.user().getId());
+        codeSender.sendCode(OtpChannel.EMAIL, to.email(), OtpPurpose.PASSWORD_RESET, otp.code());
         return new ChallengeResponse(otp.challenge().getId(), otp.challenge().getExpiresAt());
     }
 
@@ -107,33 +107,23 @@ public class PasswordResetService {
         }
     }
 
-    /** Email or phone typed in: send there. Username: prefer the verified email, else the phone. */
     private Optional<Recipient> findRecipient(Identifier identifier) {
-        if (identifier.kind() != IdentifierKind.USERNAME) {
-            return identities.findByTypeAndValueNormalized(identifier.identityType(), identifier.value())
-                    .flatMap(identity -> users.findById(identity.getUserId())
-                            .filter(User::isActive)
-                            .map(user -> new Recipient(user, channelOf(identity.getType()), identity.getValueNormalized())));
-        }
-        return users.findByUsername(identifier.value())
-                .filter(User::isActive)
-                .flatMap(user -> {
-                    List<UserIdentity> owned = identities.findByUserId(user.getId());
-                    return owned.stream().filter(i -> i.getType() == IdentityType.EMAIL).findFirst()
-                            .or(() -> owned.stream().filter(i -> i.getType() == IdentityType.PHONE).findFirst())
-                            .map(identity -> new Recipient(user, channelOf(identity.getType()),
-                                    identity.getValueNormalized()));
-                });
+        Optional<User> user = identifier.kind() == IdentifierKind.EMAIL
+                ? identities.findByTypeAndValueNormalized(IdentityType.EMAIL, identifier.value())
+                        .flatMap(identity -> users.findById(identity.getUserId()))
+                : users.findByUsername(identifier.value());
+        return user.filter(User::isActive)
+                .flatMap(u -> identities.findByUserId(u.getId()).stream()
+                        .filter(i -> i.getType() == IdentityType.EMAIL)
+                        .findFirst()
+                        .map(UserIdentity::getValueNormalized)
+                        .map(email -> new Recipient(u, email)));
     }
 
     private ChallengeResponse decoy() {
         return new ChallengeResponse(ids.newId(), clock.instant().plus(codeTtl));
     }
 
-    private static OtpChannel channelOf(IdentityType type) {
-        return type == IdentityType.EMAIL ? OtpChannel.EMAIL : OtpChannel.SMS;
-    }
-
-    private record Recipient(User user, OtpChannel channel, String target) {
+    private record Recipient(User user, String email) {
     }
 }

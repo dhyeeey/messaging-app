@@ -6,6 +6,7 @@ import com.messaging.chat.directory.UserDirectory;
 import com.messaging.chat.domain.ConversationMember;
 import com.messaging.chat.domain.ConversationMemberId;
 import com.messaging.chat.domain.ConversationMemberRepository;
+import com.messaging.chat.domain.ConversationSql;
 import com.messaging.chat.domain.MemberRole;
 import com.messaging.common.web.error.ApiException;
 import java.time.Clock;
@@ -35,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MembershipService {
 
     private final ConversationMemberRepository members;
+    private final ConversationSql conversationSql;
     private final ConversationAccess access;
     private final SystemMessages systemMessages;
     private final UserDirectory directory;
@@ -43,10 +45,12 @@ public class MembershipService {
     private final Clock clock;
     private final ChatProperties properties;
 
-    MembershipService(ConversationMemberRepository members, ConversationAccess access,
-                      SystemMessages systemMessages, UserDirectory directory, ApplicationEventPublisher events,
-                      TransactionTemplate tx, Clock clock, ChatProperties properties) {
+    MembershipService(ConversationMemberRepository members, ConversationSql conversationSql,
+                      ConversationAccess access, SystemMessages systemMessages, UserDirectory directory,
+                      ApplicationEventPublisher events, TransactionTemplate tx, Clock clock,
+                      ChatProperties properties) {
         this.members = members;
+        this.conversationSql = conversationSql;
         this.access = access;
         this.systemMessages = systemMessages;
         this.directory = directory;
@@ -94,8 +98,8 @@ public class MembershipService {
                     members.save(new ConversationMember(conversationId, userId, MemberRole.MEMBER, joinedSeq, now));
                 }
             }
-            members.raiseCursorsTo(conversationId, toAdd, joinedSeq);
-            members.raiseCursorsTo(conversationId, List.of(me), seq);
+            conversationSql.raiseCursorsTo(conversationId, toAdd, joinedSeq);
+            conversationSql.raiseCursorsTo(conversationId, List.of(me), seq);
             events.publishEvent(new MembershipChanged(conversationId));
         });
     }
@@ -115,7 +119,7 @@ public class MembershipService {
             long seq = systemMessages.append(conversationId, me, SystemEvent.MEMBER_REMOVED,
                     Map.of("userIds", SystemMessages.ids(List.of(userId))), now);
             target.leave(seq, now);
-            members.raiseCursorsTo(conversationId, List.of(me), seq);
+            conversationSql.raiseCursorsTo(conversationId, List.of(me), seq);
             events.publishEvent(new MembershipChanged(conversationId));
         });
     }
@@ -137,7 +141,7 @@ public class MembershipService {
                 owner.setRole(MemberRole.OWNER);
                 owner.setUpdatedAt(now);
             });
-            members.raiseCursorsTo(conversationId, List.of(me), seq);
+            conversationSql.raiseCursorsTo(conversationId, List.of(me), seq);
             events.publishEvent(new MembershipChanged(conversationId));
         });
     }

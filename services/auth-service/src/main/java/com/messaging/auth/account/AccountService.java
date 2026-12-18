@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** The logged-in user's own account: profile, adding a verified email or phone, claiming a username. */
+/** The logged-in user's own account: profile, adding or replacing a verified email or phone. */
 @Service
 public class AccountService {
 
@@ -106,26 +106,6 @@ public class AccountService {
         }
     }
 
-    @Transactional
-    public User claimUsername(UUID userId, String rawUsername) {
-        String username = normalizer.username(rawUsername);
-        User user = users.findById(userId).orElseThrow(AccountService::notFound);
-        if (user.getUsername() != null) {
-            throw new ApiException(HttpStatus.CONFLICT, "USERNAME_ALREADY_SET", "You already have a username.");
-        }
-        if (users.existsByUsername(username)) {
-            throw new ApiException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "This username is already taken.");
-        }
-        user.setUsername(username);
-        user.setUpdatedAt(clock.instant());
-        try {
-            users.flush();
-        } catch (DataIntegrityViolationException e) {
-            throw new ApiException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "This username is already taken.");
-        }
-        return user;
-    }
-
     private ChallengeResponse startVerification(UUID userId, IdentityType type, String value) {
         identities.findByTypeAndValueNormalized(type, value).ifPresent(existing -> {
             if (existing.getUserId().equals(userId)) {
@@ -135,7 +115,7 @@ public class AccountService {
         });
         OtpChannel channel = type == IdentityType.EMAIL ? OtpChannel.EMAIL : OtpChannel.SMS;
         OtpPurpose purpose = type == IdentityType.EMAIL ? OtpPurpose.VERIFY_EMAIL : OtpPurpose.VERIFY_PHONE;
-        IssuedOtp otp = otpService.issue(channel, value, purpose, userId, null);
+        IssuedOtp otp = otpService.issue(channel, value, purpose, userId);
         codeSender.sendCode(channel, value, purpose, otp.code());
         return new ChallengeResponse(otp.challenge().getId(), otp.challenge().getExpiresAt());
     }

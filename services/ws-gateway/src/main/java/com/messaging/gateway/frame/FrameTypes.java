@@ -9,6 +9,7 @@ public final class FrameTypes {
     public static final String ERROR = "error";
     public static final String RESYNC = "resync";
     public static final String MSG_SEND = "msg.send";
+    public static final String MSG_DELETE = "msg.delete";
     public static final String RECEIPT_DELIVERED = "receipt.delivered";
     public static final String RECEIPT_READ = "receipt.read";
 

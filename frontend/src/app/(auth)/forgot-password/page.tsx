@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { CodeStep } from "@/components/code-step";
-import { Alert, Button, Card, Field, Input, Spinner } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, PasswordInput, Spinner } from "@/components/ui";
 import { authApi } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
 
@@ -49,8 +49,7 @@ export default function ForgotPasswordPage() {
           onBack={() => setChallengeId(null)}
           extraFields={
             <Field label="New password" hint="At least 8 characters">
-              <Input
-                type="password"
+              <PasswordInput
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"

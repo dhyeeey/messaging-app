@@ -1,0 +1,13 @@
+# Kind / local cluster: HTTP, no TLS, cookies not Secure, origins include localhost.
+ingress:
+  host: localhost
+  tls:
+    enabled: false
+
+auth-service:
+  env:
+    AUTH_COOKIE_SECURE: "false"
+
+ws-gateway:
+  env:
+    GATEWAY_ALLOWED_ORIGINS: http://localhost:3000,http://localhost
