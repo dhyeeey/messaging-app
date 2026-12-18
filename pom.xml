@@ -19,8 +19,7 @@
         <module>libs/common-kafka</module>
         <module>libs/presence</module>
         <module>libs/common-outbox</module>
-        <module>services/auth-service</module>
-        <module>services/chat-service</module>
+        <module>services/processing-service</module>
         <module>services/ws-gateway</module>
     </modules>
 </project>

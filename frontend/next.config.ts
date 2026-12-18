@@ -2,10 +2,9 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Same-origin API access (D50): the browser only calls this origin; Next proxies to the services.
+// Same-origin API access (D50): the browser only calls this origin; Next proxies to processing-service.
 // In Kubernetes the ingress does the same path routing.
-const authUrl = process.env.AUTH_URL ?? "http://localhost:8081";
-const chatApiUrl = process.env.CHAT_API_URL ?? "http://localhost:8082";
+const processingUrl = process.env.PROCESSING_URL ?? "http://localhost:8081";
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
@@ -25,11 +24,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
-      { source: "/auth/:path*", destination: `${authUrl}/auth/:path*` },
-      { source: "/users/:path*", destination: `${authUrl}/users/:path*` },
-      { source: "/conversations", destination: `${chatApiUrl}/conversations` },
-      { source: "/conversations/:path*", destination: `${chatApiUrl}/conversations/:path*` },
-      { source: "/sync", destination: `${chatApiUrl}/sync` },
+      { source: "/auth/:path*", destination: `${processingUrl}/auth/:path*` },
+      { source: "/users/:path*", destination: `${processingUrl}/users/:path*` },
+      { source: "/conversations", destination: `${processingUrl}/conversations` },
+      { source: "/conversations/:path*", destination: `${processingUrl}/conversations/:path*` },
+      { source: "/sync", destination: `${processingUrl}/sync` },
     ];
   },
 };

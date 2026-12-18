@@ -11,7 +11,7 @@ public final class Topics {
     /** receipt.delivered / receipt.read from ws-gateway; key = conversationId. */
     public static final String CHAT_RECEIPTS_INBOUND = "chat.receipts.inbound";
 
-    /** Session revocations from auth-service; each ws-gateway pod consumes with its own group. */
+    /** Session revocations from processing-service; each ws-gateway pod consumes with its own group. */
     public static final String AUTH_SESSION_REVOKED = "auth.session.revoked";
 
     public static final String DLQ_SUFFIX = ".dlq";

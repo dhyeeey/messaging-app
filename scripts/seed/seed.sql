@@ -3,7 +3,7 @@
 -- 91 users (Indian and American names). Password for every account: root
 -- dhyey.patel is the login to test with: 80 direct chats and 20 groups (100, the chat-list cap).
 -- Message volume for those direct chats is set in messages.sql.
--- Hash is Argon2id m=19456, t=2, p=1, same encoder as auth-service.
+-- Hash is Argon2id m=19456, t=2, p=1, same encoder as processing-service.
 
 \set ON_ERROR_STOP on
 

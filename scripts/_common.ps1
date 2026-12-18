@@ -14,12 +14,9 @@ $ComposeArgs = @(
 # The PowerShell executable running this script (powershell.exe or pwsh.exe), used for child windows.
 $ShellExe = (Get-Process -Id $PID).Path
 
-# Backend processes, in start order. auth-service goes first: chat-api validates tokens with its keys.
 $Services = @(
-    [pscustomobject]@{ Name = "auth-service"; Module = "auth-service"; Profile = $null;    Port = 8081 },
-    [pscustomobject]@{ Name = "chat-api";     Module = "chat-service"; Profile = "api";    Port = 8082 },
-    [pscustomobject]@{ Name = "chat-worker";  Module = "chat-service"; Profile = "worker"; Port = 8092 },
-    [pscustomobject]@{ Name = "ws-gateway";   Module = "ws-gateway";   Profile = $null;    Port = 8083 }
+    [pscustomobject]@{ Name = "processing-service"; Port = 8081 },
+    [pscustomobject]@{ Name = "ws-gateway"; Port = 8083 }
 )
 $Frontend = [pscustomobject]@{ Name = "frontend"; Port = 3000; Dir = (Join-Path $RepoRoot "frontend") }
 
@@ -130,7 +127,7 @@ function Import-DevEnv {
         Set-DefaultEnv "JWT_PRIVATE_KEY_PATH" $privateKey
         Set-DefaultEnv "JWT_PUBLIC_KEY_PATH" $publicKey
     } elseif (-not $env:JWT_PRIVATE_KEY_PATH) {
-        Write-Warn "No JWT key pair in .secrets\: everyone is logged out when auth-service restarts (docs/guide/04-jwt-signing-keys.md)."
+        Write-Warn "No JWT key pair in .secrets\: everyone is logged out when processing-service restarts."
     }
 
     # A stable verification-code key, so codes stay valid across restarts. Generated once, never printed.
@@ -165,9 +162,8 @@ function Get-ServiceJar([string]$Module) {
 }
 
 function Get-JavaCommand($Service) {
-    $jar = Get-ServiceJar $Service.Module
+    $jar = Get-ServiceJar $Service.Name
     $command = "& java -jar '$jar'"
-    if ($Service.Profile) { $command += " --spring.profiles.active=$($Service.Profile)" }
     return $command
 }
 

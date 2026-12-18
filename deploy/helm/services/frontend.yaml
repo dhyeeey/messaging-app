@@ -19,5 +19,4 @@ autoscaling:
 env:
   PORT: "3000"
   HOSTNAME: "0.0.0.0"
-  AUTH_URL: http://auth-service:8081
-  CHAT_API_URL: http://chat-api:8082
+  PROCESSING_URL: http://processing-service:8081

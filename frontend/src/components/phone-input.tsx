@@ -27,7 +27,7 @@ const COUNTRIES = getCountries()
   .map((code) => ({ code, name: regionNames.of(code) ?? code, dial: getCountryCallingCode(code) }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** E.164 (`+919876543210`) when the number is valid for its country, else null. auth-service re-validates. */
+/** E.164 (`+919876543210`) when the number is valid for its country, else null. processing-service re-validates. */
 export function phoneToE164(value: PhoneValue): string | null {
   if (!value.digits) return null;
   const parsed = parsePhoneNumberFromString(value.digits, value.country);

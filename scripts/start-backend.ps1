@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-    Starts auth-service, chat-api, chat-worker and ws-gateway, each in its own window (logs in logs\).
+    Starts processing-service and ws-gateway, each in its own window (logs in logs\).
     Uses the jars from the last build; the infrastructure must be running.
 .EXAMPLE
-    .\scripts\start-backend.ps1                         # all four services
-    .\scripts\start-backend.ps1 -Only auth-service      # just one (names: auth-service, chat-api, chat-worker, ws-gateway)
+    .\scripts\start-backend.ps1                         # both services
+    .\scripts\start-backend.ps1 -Only processing-service      # just one (names: processing-service, ws-gateway)
     .\scripts\start-backend.ps1 -Hidden                 # no windows; follow logs\<name>.log
 #>
 param(
-    [ValidateSet("auth-service", "chat-api", "chat-worker", "ws-gateway")]
+    [ValidateSet("processing-service", "ws-gateway")]
     [string[]]$Only,
     [switch]$Hidden
 )
@@ -33,13 +33,9 @@ foreach ($service in $selected) {
     Write-Step "Starting $($service.Name) on port $($service.Port)"
     Start-Logged -Name $service.Name -WorkingDirectory $RepoRoot -Command (Get-JavaCommand $service) -Hidden:$Hidden | Out-Null
     $started += $service
-    # chat-api and the gateway need auth-service's signing keys, so wait for it before starting the rest.
-    if ($service.Name -eq "auth-service" -and $selected.Count -gt 1) {
-        Wait-Until { Test-Health 8081 } "auth-service" 120 | Out-Null
-    }
 }
 
-foreach ($service in $started | Where-Object { $_.Name -ne "auth-service" }) {
+foreach ($service in $started) {
     Wait-Until { Test-Health $service.Port } $service.Name 120 | Out-Null
 }
 Write-Ok "Logs: $LogDir"

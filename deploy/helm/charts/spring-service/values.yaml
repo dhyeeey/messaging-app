@@ -7,7 +7,7 @@ fullnameOverride: ""
 replicaCount: 2
 
 image:
-  repository: messaging/auth-service
+  repository: messaging/processing-service
   tag: dev
   pullPolicy: IfNotPresent
 
