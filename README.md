@@ -1,54 +1,77 @@
-# Messaging
+<h1 align="center">Messaging</h1>
 
-Two Spring Boot applications run the backend. The web client is in [frontend](frontend).
+<p align="center">
+  Real-time direct and group chat for the web. Pick up the conversation on any signed-in device.
+</p>
 
-| Application | Local port | Responsibilities |
-| --- | --- | --- |
-| processing-service | 8081 | Authentication, user directory, chat REST API, message and receipt consumers, outbox and scheduled jobs |
-| ws-gateway | 8083 | WebSocket tickets, connections, presence, forwarding commands to Kafka and delivering live frames |
-| Next.js | 3000 | Browser UI and HTTP rewrites to the processor |
+<p align="center">
+  <a href="#try-it-locally">Quick start</a> ·
+  <a href="#architecture">Unified architecture</a> ·
+  <a href="#when-a-connection-drops">Message recovery</a> ·
+  <a href="#testing">Testing</a>
+</p>
 
-Every processor serves HTTP and consumes Kafka. The gateway publishes sends and deletes keyed by conversation ID. The processor commits the message to PostgreSQL before sending live frames through Valkey. Clients recover missed changes via `/sync` and `/conversations/{id}/changes`.
+## What you can do
 
-## Local development
+- **Start a conversation.** Find people by name or username and start a direct chat or a group.
+- **Follow a busy chat.** Resume at the first unread message. Select a quoted reply to jump back to the original.
+- **Track a message.** See when a message is sent, delivered and read. Deleting it for everyone updates the conversation across devices.
+- **Manage your sessions.** Open **Linked devices** to review active sessions and sign out remotely.
 
-Use JDK 25, Maven 3.9+, Docker Desktop, Node 24+ and pnpm. From PowerShell at the repository root, run the following commands as needed.
+## Try it locally
+
+Install **JDK 25**, **Maven 3.9+**, **Node.js 24+** and **pnpm**. With Docker Desktop running, open PowerShell at the repository root.
 
 ```powershell
 .\scripts\start-all.ps1 -Hidden
-.\scripts\status.ps1
-.\scripts\stop-all.ps1
 ```
 
-Open [the client](http://localhost:3000) and [Mailpit](http://localhost:8025). Avoid running `seed.ps1` unless you want to replace existing users and chats.
+The [launcher](scripts/start-all.ps1) brings up Docker Compose, builds the services, applies migrations and starts the web client.
 
-For backend-only development, run `start-all.ps1 -NoFrontend -Hidden`. IntelliJ's **services** compound configuration runs both applications after infrastructure, build and migration. Set `PROCESSING_URL` to override the Next.js server's HTTP destination at build or dev startup. The browser uses `NEXT_PUBLIC_WS_URL` or the local gateway by default.
+1. Open [Messaging](http://localhost:3000) and register. Find the verification code in [Mailpit](http://localhost:8025).
+2. Register a second account in a private browser window. Leave it on the chat list.
+3. Choose **New chat** in the first window and message the second account. Watch the delivery ticks change when you open the chat in the second window.
 
-## Backend tests
+Run `.\scripts\status.ps1` to check service health and `.\scripts\stop-all.ps1` to shut down.
 
-Run these Maven commands from the repository root.
+## Architecture
 
-| Command | Coverage | Requires Docker |
-| --- | --- | --- |
-| `mvn test` | JUnit tests for registration proof expiry and reuse, and message visibility when members leave and rejoin | No |
-| `mvn -Pintegration verify` | Unit tests plus the HTTP and WebSocket suite in [integration-tests](integration-tests) | Yes |
+This branch runs **two Spring Boot applications**. The gateway keeps WebSocket connections open while the processor handles HTTP requests and consumes Kafka messages. You can scale the two applications independently.
 
-The integration profile packages both services. Testcontainers starts two processors and two gateways on a private network with PostgreSQL, Kafka, Valkey and Mailpit. The first processor applies Liquibase to an empty database. The second validates the schema. The suite uses temporary signing keys and random host ports. It leaves local Compose data untouched.
+```mermaid
+flowchart TB
+    Web[Next.js client] -->|Sign-in, history and sync| P[Processing service]
+    Web <-->|WebSocket| GW[WebSocket gateway]
+    GW -->|Sends and receipts| K[Kafka]
+    K --> P
+    P <-->|Accounts and messages| DB[(PostgreSQL)]
+    P -->|After commit| V[Valkey]
+    V -->|Live delivery| GW
+```
 
-The tests exercise registration, login, refresh, direct and group chats, sync, membership enforcement, delivery across gateways, retries, receipts, deletion, ordering and session revocation. Find the integration reports in `integration-tests/target/failsafe-reports/`.
+| Component | Port | Role |
+| --- | ---: | --- |
+| [Web client](frontend/src) | 3000 | Next.js and React render chats. Zustand tracks pending sends and live updates. |
+| [Processing service](services/processing-service) | 8081 | Handles accounts, sessions, conversations, message storage and receipts. |
+| [WebSocket gateway](services/ws-gateway) | 8083 | Tracks connected devices, forwards commands to Kafka and delivers updates over open sockets. |
 
-## Database
+The processor keeps [identity](services/processing-service/src/main/java/com/messaging/auth) and [chat](services/processing-service/src/main/java/com/messaging/chat) in separate Java packages and PostgreSQL schemas. The [Helm configuration](deploy/helm/services) uses CPU and Kafka lag to scale the processors.
 
-The `migrate` profile is a one-shot invocation of the processing image. Run `.\scripts\migrate.ps1` after building to apply both schemas. Normal startup validates the mappings. Liquibase owns `public.databasechangelog` and `public.databasechangeloglock`. Business tables remain in `identity` and `chat`.
+For independent scaling of authentication, chat APIs and message processing, see [the decoupled architecture](https://github.com/dhyeeey/messaging-app/tree/architecture/decoupled).
 
-## Multiple replicas
+## When a connection drops
 
-- Each gateway needs a distinct `GATEWAY_ID`. Each uses its own revocation group. No sticky sessions are required.
-- All processors must share the database, Valkey, Kafka, `OTP_HMAC_SECRET` and the same ES256 signing key pair. The local scripts read `.secrets/jwt-private.pem` (PKCS#8) and `.secrets/jwt-public.pem` (X.509). Without these, a local processor generates a per-process key that cannot support cross-replica token validation.
-- Keep the Kafka group `chat-worker` for both inbound topics. `MESSAGE_CONCURRENCY` and `RECEIPT_CONCURRENCY` each default to 2 per replica. Each topic has 48 partitions. Budget `DB_POOL_SIZE` (default 10) across all processors and allow for rolling upgrades.
+Imagine sending **“Meet at six?”** just as your connection drops. The server saved the message, but your browser missed the acknowledgement. Why does the other person see only one copy?
 
-## Deployment
+1. **Retry with the same ID.** When the tab reconnects, the [client](frontend/src/lib/chat/realtime.tsx) resends pending messages with their original `clientMsgId`.
+2. **Keep the original position.** Kafka partitions commands by conversation ID. The [send handler](services/processing-service/src/main/java/com/messaging/chat/pipeline/MessageSendService.java) checks the conversation, sender and client ID before allocating a sequence number. A retry gets the original message ID and position.
+3. **Catch up on missed changes.** Valkey routes live updates to connected devices. After a disconnect, the client uses [sync and change requests](frontend/src/lib/api/chat.ts) to recover missed messages and deletions from PostgreSQL.
 
-See [cluster prerequisites](deploy/k8s/README.md). Build both service Dockerfiles from the repository root. Run `helm dependency build deploy/helm/platform` and `helm template messaging deploy/helm/platform` to preview the chart. The pre-install and pre-upgrade Job applies both schemas.
+## Testing
 
-KEDA scales the processor from 2 to 12 pods on CPU and Kafka lag. The HTTP rate trigger is opt-in and requires Prometheus scraping and a calibrated threshold. Gateway autoscaling uses CPU by default. For connection-based scaling, configure Prometheus, enable gateway KEDA and disable its CPU HPA. Tune these starting values with representative traffic.
+| Command | What it checks |
+| --- | --- |
+| `mvn test` | Registration proof expiry and reuse, plus history visibility when a member leaves and rejoins. |
+| `mvn -Pintegration verify` | Registration, login, messaging across gateways, membership checks, ordering, retries, deletion and logout. Requires Docker. |
+
+The [integration suite](integration-tests/src/test/java/com/messaging/it/BackendIT.java) runs two processors and two gateways against disposable PostgreSQL, Kafka, Valkey and Mailpit containers. Your local chats stay untouched.
