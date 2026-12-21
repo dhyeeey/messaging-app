@@ -1,0 +1,72 @@
+spring:
+  application:
+    name: chat-worker
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:54321/messaging}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        type:
+          json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
+  jooq:
+    sql-dialect: POSTGRES
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: chat-worker
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      isolation-level: read-committed
+    listener:
+      # Offsets are committed per record, after the listener (and its DB transaction) returned.
+      ack-mode: record
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
+messaging:
+  kafka:
+    topics:
+      inbound-partitions: ${KAFKA_INBOUND_PARTITIONS:48}
+      dlq-partitions: ${KAFKA_DLQ_PARTITIONS:6}
+      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+  processing:
+    message-concurrency: ${MESSAGE_CONCURRENCY:2}
+    receipt-concurrency: ${RECEIPT_CONCURRENCY:2}
+
+server:
+  port: ${PORT:8092}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Console logs are plain text by default; deployments set LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs for JSON.

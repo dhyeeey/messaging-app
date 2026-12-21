@@ -43,7 +43,7 @@ class BackendIT {
     }
 
     @Test
-    void newChatsSyncAcrossProcessors() throws Exception {
+    void newChatsSyncAcrossApiReplicas() throws Exception {
         User alice = register();
         User bob = register();
         String id = direct(alice, bob);
@@ -124,7 +124,7 @@ class BackendIT {
     void logoutClosesBothConnectionsForOneSession() throws Exception {
         User user = register();
         try (var a = connect(user, stack.gateway); var b = connect(user, stack.peerGateway)) {
-            var response = request(stack.peerApi, "/auth/logout-all", user, Map.of(), null);
+            var response = request(stack.peerAuth, "/auth/logout-all", user, Map.of(), null);
             assertEquals(204, response.statusCode());
             assertEquals(4401, a.closeCode());
             assertEquals(4401, b.closeCode());
@@ -142,7 +142,7 @@ class BackendIT {
     }
 
     private ChatClient connect(User user, URI gateway) throws Exception {
-        var ticket = post(stack.peerApi, "/auth/ws-ticket", user, Map.of()).get("ticket").asString();
+        var ticket = post(stack.peerAuth, "/auth/ws-ticket", user, Map.of()).get("ticket").asString();
         var client = new ChatClient(http, gateway, ticket);
         try {
             client.receive("auth.ok");
@@ -157,18 +157,18 @@ class BackendIT {
         String name = "test" + UUID.randomUUID().toString().substring(0, 8);
         String email = name + "@example.test";
         String path = "/auth/register/verifications";
-        String challenge = post(stack.api, path, null, Map.of("type", "EMAIL", "value", email))
+        String challenge = post(stack.auth, path, null, Map.of("type", "EMAIL", "value", email))
                 .get("challengeId").asString();
-        request(stack.peerApi, path + "/" + challenge + "/confirm", null, Map.of("code", mailCode(email)), null);
+        request(stack.peerAuth, path + "/" + challenge + "/confirm", null, Map.of("code", mailCode(email)), null);
 
         var device = Map.of("deviceId", UUID.randomUUID());
         String password = UUID.randomUUID().toString();
-        var created = post(stack.api, "/auth/register", null, Map.of("username", name, "displayName", name,
+        var created = post(stack.auth, "/auth/register", null, Map.of("username", name, "displayName", name,
                 "password", password, "device", device, "email", email, "emailChallengeId", challenge));
-        var login = request(stack.peerApi, "/auth/login", null,
+        var login = request(stack.peerAuth, "/auth/login", null,
                 Map.of("identifier", name, "password", password, "device", device), null);
         String cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
-        var refreshed = json.readTree(request(stack.api, "/auth/refresh", null, Map.of(), cookie).body());
+        var refreshed = json.readTree(request(stack.auth, "/auth/refresh", null, Map.of(), cookie).body());
         String id = created.get("user").get("id").asString();
         assertEquals(id, refreshed.get("user").get("id").asString());
         return new User(id, refreshed.get("accessToken").asString());

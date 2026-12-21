@@ -31,7 +31,7 @@ spec:
     - type: prometheus
       metadata:
         serverAddress: {{ .serverAddress | quote }}
-        metricName: processing_http_requests_per_second
+        metricName: {{ include "spring-service.fullname" . | replace "-" "_" }}_http_requests_per_second
         query: {{ .query | quote }}
         threshold: {{ .threshold | quote }}
     {{- end }}

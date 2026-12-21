@@ -24,6 +24,8 @@ final class BackendStack implements AutoCloseable {
     private final String password = UUID.randomUUID().toString();
     private final String otpKey = UUID.randomUUID().toString();
 
+    URI auth;
+    URI peerAuth;
     URI api;
     URI peerApi;
     URI gateway;
@@ -61,29 +63,45 @@ final class BackendStack implements AutoCloseable {
         var keys = generator.generateKeyPair();
         var privateKey = pem("PRIVATE KEY", keys.getPrivate().getEncoded());
         var publicKey = pem("PUBLIC KEY", keys.getPublic().getEncoded());
-        // Bootstrap the empty database once. The second processor must validate the resulting schemas.
-        var first = processor("processor-a", privateKey, publicKey).withEnv("SPRING_LIQUIBASE_ENABLED", "true");
-        first.start();
-        var second = processor("processor-b", privateKey, publicKey);
+        // Apply each schema once, in order, before starting the consumers.
+        var authA = authService("auth-a", privateKey, publicKey).withEnv("SPRING_LIQUIBASE_ENABLED", "true");
+        authA.start();
+        var apiA = chatApi("api-a").withEnv("SPRING_LIQUIBASE_ENABLED", "true");
+        apiA.start();
+        var authB = authService("auth-b", privateKey, publicKey);
+        var apiB = chatApi("api-b");
+        var worker = databaseApp("worker", "chat-worker", 8092).withEnv("KAFKA_INBOUND_PARTITIONS", "4");
         var left = application("gateway-a", "ws-gateway", 8083).withEnv("GATEWAY_ID", "gateway-a");
         var right = application("gateway-b", "ws-gateway", 8083).withEnv("GATEWAY_ID", "gateway-b");
-        Startables.deepStart(second, left, right).join();
-        api = endpoint(first, "http", 8081);
-        peerApi = endpoint(second, "http", 8081);
+        Startables.deepStart(authB, apiB, worker, left, right).join();
+        auth = endpoint(authA, "http", 8081);
+        peerAuth = endpoint(authB, "http", 8081);
+        api = endpoint(apiA, "http", 8082);
+        peerApi = endpoint(apiB, "http", 8082);
         gateway = endpoint(left, "ws", 8083);
         peerGateway = endpoint(right, "ws", 8083);
     }
 
-    private GenericContainer<?> processor(String alias, Transferable privateKey, Transferable publicKey) {
-        return application(alias, "processing-service", 8081)
+    private GenericContainer<?> databaseApp(String alias, String module, int port) {
+        return application(alias, module, port)
                 .withEnv("DB_URL", "jdbc:postgresql://postgres:5432/postgres")
-                .withEnv("DB_USERNAME", "postgres").withEnv("DB_PASSWORD", password)
+                .withEnv("DB_USERNAME", "postgres").withEnv("DB_PASSWORD", password);
+    }
+
+    private GenericContainer<?> chatApi(String alias) {
+        return databaseApp(alias, "chat-api", 8082)
+                .withEnv("AUTH_BASE_URL", "http://auth-a:8081")
+                .withEnv("AUTH_JWKS_URI", "http://auth-a:8081/.well-known/jwks.json");
+    }
+
+    private GenericContainer<?> authService(String alias, Transferable privateKey, Transferable publicKey) {
+        return databaseApp(alias, "auth-service", 8081)
                 .withEnv("AUTH_COOKIE_SECURE", "false")
                 .withEnv("AUTH_EMAIL_DELIVERY", "smtp").withEnv("MAIL_HOST", "mailpit")
                 .withEnv("OTP_HMAC_SECRET", otpKey)
                 .withEnv("JWT_PRIVATE_KEY_PATH", "/private.pem").withEnv("JWT_PUBLIC_KEY_PATH", "/public.pem")
                 .withCopyToContainer(privateKey, "/private.pem").withCopyToContainer(publicKey, "/public.pem")
-                .withEnv("KAFKA_INBOUND_PARTITIONS", "4").withEnv("KAFKA_REVOCATION_PARTITIONS", "1");
+                .withEnv("KAFKA_REVOCATION_PARTITIONS", "1");
     }
 
     private GenericContainer<?> application(String alias, String module, int port) {

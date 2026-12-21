@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-    Starts processing-service and ws-gateway, each in its own window (logs in logs\).
+    Starts auth-service, chat-api, chat-worker and ws-gateway, each in its own window (logs in logs\).
     Uses the jars from the last build; the infrastructure must be running.
 .EXAMPLE
-    .\scripts\start-backend.ps1                         # both services
-    .\scripts\start-backend.ps1 -Only processing-service      # just one (names: processing-service, ws-gateway)
+    .\scripts\start-backend.ps1                         # all four services
+    .\scripts\start-backend.ps1 -Only chat-worker     # just one service
     .\scripts\start-backend.ps1 -Hidden                 # no windows; follow logs\<name>.log
 #>
 param(
-    [ValidateSet("processing-service", "ws-gateway")]
+    [ValidateSet("auth-service", "chat-api", "chat-worker", "ws-gateway")]
     [string[]]$Only,
     [switch]$Hidden
 )

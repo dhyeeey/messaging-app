@@ -15,7 +15,9 @@ $ComposeArgs = @(
 $ShellExe = (Get-Process -Id $PID).Path
 
 $Services = @(
-    [pscustomobject]@{ Name = "processing-service"; Port = 8081 },
+    [pscustomobject]@{ Name = "auth-service"; Port = 8081 },
+    [pscustomobject]@{ Name = "chat-api"; Port = 8082 },
+    [pscustomobject]@{ Name = "chat-worker"; Port = 8092 },
     [pscustomobject]@{ Name = "ws-gateway"; Port = 8083 }
 )
 $Frontend = [pscustomobject]@{ Name = "frontend"; Port = 3000; Dir = (Join-Path $RepoRoot "frontend") }
@@ -127,7 +129,7 @@ function Import-DevEnv {
         Set-DefaultEnv "JWT_PRIVATE_KEY_PATH" $privateKey
         Set-DefaultEnv "JWT_PUBLIC_KEY_PATH" $publicKey
     } elseif (-not $env:JWT_PRIVATE_KEY_PATH) {
-        Write-Warn "No JWT key pair in .secrets\: everyone is logged out when processing-service restarts."
+        Write-Warn "No JWT key pair in .secrets\: everyone is logged out when auth-service restarts."
     }
 
     # A stable verification-code key, so codes stay valid across restarts. Generated once, never printed.

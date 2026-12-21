@@ -62,7 +62,7 @@ public class TicketHandshakeInterceptor implements HandshakeInterceptor {
                                Exception exception) {
     }
 
-    /** Ticket value written by processing-service: {@code userId|sessionId|deviceId}. */
+    /** Ticket value written by auth-service: {@code userId|sessionId|deviceId}. */
     private static ClientIdentity parse(String value) {
         String[] parts = value.split("\\|", -1);
         if (parts.length != 3 || parts[2].isEmpty()) {

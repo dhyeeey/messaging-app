@@ -1,0 +1,64 @@
+fullnameOverride: chat-api
+
+image:
+  repository: messaging/chat-api
+  tag: dev
+
+service:
+  port: 8082
+
+replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+keda:
+  enabled: false
+  minReplicaCount: 2
+  maxReplicaCount: 8
+  cpu:
+    enabled: true
+    value: "70"
+  # Enable after configuring Prometheus scraping and measuring sustainable requests per pod.
+  httpRate:
+    enabled: false
+    serverAddress: http://prometheus-operated.monitoring.svc:9090
+    query: 'sum(rate(http_server_requests_seconds_count{job="chat-api",uri!~"/actuator.*"}[2m]))'
+    threshold: "100"
+
+env:
+  PORT: "8082"
+  DB_POOL_SIZE: "4"
+  DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging
+  AUTH_BASE_URL: http://auth-service:8081
+  AUTH_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
+  VALKEY_HOST: messaging-valkey
+  VALKEY_PORT: "6379"
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+
+extraEnv:
+  - name: DB_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: messaging-pg-app
+        key: username
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: messaging-pg-app
+        key: password
+
+migrate:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

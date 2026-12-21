@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: chat-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:54321/messaging}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        type:
+          json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
+  liquibase:
+    enabled: false
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    default-schema: public
+    liquibase-schema: public
+  jooq:
+    sql-dialect: POSTGRES
+  data:
+    redis:
+      host: ${VALKEY_HOST:localhost}
+      port: ${VALKEY_PORT:6379}
+
+messaging:
+  security:
+    issuer: ${AUTH_ISSUER:messaging-auth}
+    jwks-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+  chat:
+    auth-base-url: ${AUTH_BASE_URL:http://localhost:8081}
+    directory-connect-timeout: 2s
+    directory-read-timeout: 3s
+    max-group-size: ${CHAT_MAX_GROUP_SIZE:256}
+    max-title-length: 128
+    history-page-max: 100
+    sync-page-max: 200
+    membership-cache-ttl: 24h
+
+server:
+  port: ${PORT:8082}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Console logs are plain text by default; deployments set LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs for JSON.

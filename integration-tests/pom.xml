@@ -12,10 +12,28 @@
     <artifactId>integration-tests</artifactId>
 
     <dependencies>
-        <!-- Order the reactor so the two executable jars exist before Failsafe runs. -->
+        <!-- Order the reactor so all four executable jars exist before Failsafe runs. -->
         <dependency>
             <groupId>com.messaging</groupId>
-            <artifactId>processing-service</artifactId>
+            <artifactId>auth-service</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.messaging</groupId>
+            <artifactId>chat-api</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.messaging</groupId>
+            <artifactId>chat-worker</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
             <exclusions>

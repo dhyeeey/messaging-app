@@ -10,7 +10,7 @@ interface UserDirectoryState {
   remember: (users: UserView[]) => void;
 }
 
-/** Display names from processing-service's user directory, fetched once per id and cached for the session. */
+/** Display names from auth-service's user directory, fetched once per id and cached for the session. */
 export const useUserDirectory = create<UserDirectoryState>()((set, get) => ({
   users: {},
   requested: new Set(),

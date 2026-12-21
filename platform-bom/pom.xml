@@ -30,6 +30,11 @@
         <dependencies>
             <dependency>
                 <groupId>com.messaging</groupId>
+                <artifactId>chat-store</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.messaging</groupId>
                 <artifactId>contracts</artifactId>
                 <version>${project.version}</version>
             </dependency>

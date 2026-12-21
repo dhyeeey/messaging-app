@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:messaging:schemas:kafka:chat.messages.inbound:v1",
   "title": "chat.messages.inbound record value",
-  "description": "Written by ws-gateway for msg.send / msg.delete; consumed by processing-service. Kafka key: conversationId. Headers (UTF-8 strings): userId, deviceId, gatewayId, connId, traceId. The actor is taken from the userId header, never from the value. Delivered at least once; send is deduplicated on (conversationId, userId, clientMsgId); delete is idempotent on an already-deleted row.",
+  "description": "Written by ws-gateway for msg.send / msg.delete; consumed by chat-worker. Kafka key: conversationId. Headers (UTF-8 strings): userId, deviceId, gatewayId, connId, traceId. The actor is taken from the userId header, never from the value. Delivered at least once; send is deduplicated on (conversationId, userId, clientMsgId); delete is idempotent on an already-deleted row.",
   "oneOf": [
     {
       "type": "object",
