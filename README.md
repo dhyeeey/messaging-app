@@ -1,67 +1,83 @@
-# Messaging ? decoupled backend
+<h1 align="center">Messaging</h1>
 
-This long-lived branch (`architecture/decoupled`) develops the four-service architecture in parallel with the unified backend on `main`. Each service has its own Spring Boot entry point, Maven artifact, Dockerfile and deployment. No runtime profile selects the API or worker.
+<p align="center">
+  Real-time direct and group chat for the web. Pick up the conversation on any signed-in device.
+</p>
 
-| Application | Local port | Responsibilities |
-| --- | --- | --- |
-| [auth-service](services/auth-service) | 8081 | Registration, sessions, JWT issuance, user directory, WebSocket tickets and revocation outbox |
-| [chat-api](services/chat-api) | 8082 | Conversations, membership, message history and synchronization |
-| [chat-worker](services/chat-worker) | 8092 | Kafka message and receipt consumers, persistence and live delivery. HTTP serves management endpoints only. |
-| [ws-gateway](services/ws-gateway) | 8083 | Persistent connections, presence, command forwarding and WebSocket delivery |
-| [Next.js](frontend) | 3000 | Browser UI and HTTP rewrites |
+<p align="center">
+  <a href="#try-it-locally">Quick start</a> ·
+  <a href="#architecture">Decoupled architecture</a> ·
+  <a href="#when-a-connection-drops">Message recovery</a> ·
+  <a href="#testing">Testing</a>
+</p>
 
-The chat API validates tokens using the auth service's public keys and checks participants through `POST /users/batch`. Only auth holds signing keys. The API and worker share [chat-store](libs/chat-store) for JPA entities, repositories, jOOQ and message views. The library has no controllers or Kafka listeners.
+## What you can do
 
-The gateway publishes commands keyed by conversation ID. The worker commits messages to PostgreSQL before sending live frames through Valkey. Clients recover missed changes through the API's `/sync` and `/conversations/{id}/changes` endpoints.
+- **Start a conversation.** Find people by name or username and start a direct chat or a group.
+- **Follow a busy chat.** Resume at the first unread message. Select a quoted reply to jump back to the original.
+- **Track a message.** See when a message is sent, delivered and read. Deleting it for everyone updates the conversation across devices.
+- **Manage your sessions.** Open **Linked devices** to review active sessions and sign out remotely.
 
-## Local development
+## Try it locally
 
-Use JDK 25, Maven 3.9+, Docker Desktop, Node 24+ and pnpm. From PowerShell at the repository root, run the following commands as needed.
+Install **JDK 25**, **Maven 3.9+**, **Node.js 24+** and **pnpm**. With Docker Desktop running, open PowerShell at the repository root.
 
 ```powershell
 .\scripts\start-all.ps1 -Hidden
-.\scripts\status.ps1
-.\scripts\stop-all.ps1
 ```
 
-Open [the client](http://localhost:3000) and [Mailpit](http://localhost:8025). Avoid running `seed.ps1` unless you want to replace existing users and chats.
+The [launcher](scripts/start-all.ps1) brings up Docker Compose, builds the services, applies migrations and starts the web client.
 
-Run `.\scripts\start-all.ps1 -NoFrontend -Hidden` for the backend alone. IntelliJ's **services** configuration starts all four applications. To select an individual process, run its named IntelliJ configuration or use PowerShell after starting infrastructure, building and migrating.
+1. Open [Messaging](http://localhost:3000) and register. Find the verification code in [Mailpit](http://localhost:8025).
+2. Register a second account in a private browser window. Leave it on the chat list.
+3. Choose **New chat** in the first window and message the second account. Watch the delivery ticks change when you open the chat in the second window.
 
-```powershell
-.\scripts\infra.ps1 up
-.\scripts\build.ps1
-.\scripts\migrate.ps1
-.\scripts\start-backend.ps1 -Only chat-worker -Hidden
+Run `.\scripts\status.ps1` to check service health and `.\scripts\stop-all.ps1` to shut down.
+
+## Architecture
+
+This branch splits the backend into **four independently deployable Spring Boot applications**. When messages queue up in Kafka, you can add workers while the gateways keep their WebSocket connections open.
+
+```mermaid
+flowchart TB
+    Web[Next.js client] -->|Sign-in and tickets| Auth[Auth service]
+    Web -->|History and sync| API[Chat API]
+    API -->|User lookup| Auth
+    Web <-->|WebSocket| GW[WebSocket gateway]
+    GW -->|Sends and receipts| K[Kafka]
+    K --> Worker[Chat worker]
+    API <--> DB[(PostgreSQL)]
+    Auth --> DB
+    Worker -->|Save message| DB
+    Worker -->|After commit| V[Valkey]
+    V -->|Live delivery| GW
 ```
 
-Set `AUTH_URL` and `CHAT_API_URL` for Next.js rewrites. The browser uses `NEXT_PUBLIC_WS_URL` or the local gateway. For custom service addresses, set `AUTH_BASE_URL` and `AUTH_JWKS_URI` on the chat API. Stop the other branch's processes before switching branches because ports, Kafka groups and data stores overlap.
+| Component | Port | Role |
+| --- | ---: | --- |
+| [Web client](frontend/src) | 3000 | Next.js and React render chats. Zustand tracks pending sends and live updates. |
+| [Auth service](services/auth-service) | 8081 | Verifies identities, manages sessions and issues one-time WebSocket tickets. |
+| [Chat API](services/chat-api) | 8082 | Manages groups, checks membership and serves history and sync requests. |
+| [Chat worker](services/chat-worker) | 8092 | Consumes Kafka commands, stores messages and routes updates. Its HTTP port exposes management endpoints only. |
+| [WebSocket gateway](services/ws-gateway) | 8083 | Tracks connected devices, forwards commands to Kafka and delivers updates over open sockets. |
 
-## Backend tests
+The API and worker share [chat-store](libs/chat-store) for database access. Each has its own executable JAR, Docker image and [deployment](deploy/helm/services). Only the auth service holds the JWT signing key.
 
-Run these Maven commands from the repository root.
+For the same client with two backend applications, see [the unified architecture](https://github.com/dhyeeey/messaging-app/tree/main).
 
-| Command | Coverage | Requires Docker |
-| --- | --- | --- |
-| `mvn test` | JUnit tests for registration proof expiry and reuse, and message visibility when members leave and rejoin | No |
-| `mvn -Pintegration verify` | Unit tests plus the HTTP and WebSocket suite in [integration-tests](integration-tests) | Yes |
+## When a connection drops
 
-The integration profile packages all four services. Testcontainers starts two auth replicas, two chat API replicas, a worker and two gateways on a private network with PostgreSQL, Kafka, Valkey and Mailpit. Auth and chat API initialize their respective schemas in order. The other replicas validate the mappings. The suite uses temporary signing keys and random host ports. It leaves local Compose data untouched.
+Imagine sending **“Meet at six?”** just as your connection drops. The server saved the message, but your browser missed the acknowledgement. Why does the other person see only one copy?
 
-The tests exercise registration, login, refresh, direct and group chats, sync, membership enforcement, delivery across gateways, retries, receipts, deletion, ordering and session revocation. Find the integration reports in `integration-tests/target/failsafe-reports/`.
+1. **Retry with the same ID.** When the tab reconnects, the [client](frontend/src/lib/chat/realtime.tsx) resends pending messages with their original `clientMsgId`.
+2. **Keep the original position.** Kafka partitions commands by conversation ID. The [send handler](services/chat-worker/src/main/java/com/messaging/chat/pipeline/MessageSendService.java) checks the conversation, sender and client ID before allocating a sequence number. A retry gets the original message ID and position.
+3. **Catch up on missed changes.** Valkey routes live updates to connected devices. After a disconnect, the client uses [sync and change requests](frontend/src/lib/api/chat.ts) to recover missed messages and deletions from PostgreSQL.
 
-## Database
+## Testing
 
-Run `.\scripts\migrate.ps1` after building. It runs the auth and chat API jars sequentially in one-shot `migrate` mode, then exits. They own the `identity` and `chat` schemas respectively. Both keep Liquibase metadata in `public.databasechangelog` and `public.databasechangeloglock`. Existing SQL changeset paths are preserved. Run migrations before starting the chat worker. Regenerate chat jOOQ sources from the `libs/chat-store` module.
+| Command | What it checks |
+| --- | --- |
+| `mvn test` | Registration proof expiry and reuse, plus history visibility when a member leaves and rejoins. |
+| `mvn -Pintegration verify` | Registration, login, messaging across gateways, membership checks, ordering, retries, deletion and logout. Requires Docker. |
 
-## Multiple replicas
-
-- Each gateway needs a distinct `GATEWAY_ID`. Each uses its own revocation group. No sticky sessions are required.
-- Auth replicas must share `OTP_HMAC_SECRET` and the same ES256 signing key pair. The local scripts read `.secrets/jwt-private.pem` (PKCS#8) and `.secrets/jwt-public.pem` (X.509). Without these, a local auth instance generates a per-process key that cannot support cross-replica token validation.
-- Keep the Kafka group `chat-worker` for both inbound topics. `MESSAGE_CONCURRENCY` and `RECEIPT_CONCURRENCY` each default to 2 per replica. Each topic has 48 partitions. Budget `DB_POOL_SIZE` (default 10) across auth, chat API and worker replicas and allow for rolling upgrades.
-
-## Deployment
-
-See [cluster prerequisites](deploy/k8s/README.md). Build all four service Dockerfiles from the repository root. Run `helm dependency build deploy/helm/platform` and `helm template messaging deploy/helm/platform` to preview the chart. Helm runs the auth and chat API migration jobs before installation or upgrade.
-
-KEDA scales the chat worker from 2 to 12 pods on CPU and Kafka lag. Auth and chat API scale independently on CPU. Their HTTP rate trigger is opt-in and requires Prometheus scraping and a calibrated threshold. Gateway autoscaling uses CPU by default. For connection-based scaling, configure Prometheus, enable gateway KEDA and disable its CPU HPA. Tune these starting values with representative traffic.
+The [integration suite](integration-tests/src/test/java/com/messaging/it/BackendIT.java) runs two auth replicas, two chat API replicas, one worker and two gateways against disposable PostgreSQL, Kafka, Valkey and Mailpit containers. Your local chats stay untouched.
