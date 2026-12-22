@@ -7,6 +7,7 @@ import {
   parsePhoneNumberFromString,
   type CountryCode,
 } from "libphonenumber-js";
+import { useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/components/ui";
 
@@ -27,17 +28,62 @@ const COUNTRIES = getCountries()
   .map((code) => ({ code, name: regionNames.of(code) ?? code, dial: getCountryCallingCode(code) }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** E.164 (`+919876543210`) when the number is valid for its country, else null. processing-service re-validates. */
+/** Normalize valid national numbers to E.164 before server validation. */
 export function phoneToE164(value: PhoneValue): string | null {
   if (!value.digits) return null;
   const parsed = parsePhoneNumberFromString(value.digits, value.country);
   return parsed?.isValid() ? parsed.number : null;
 }
 
-/** Splits a stored E.164 number back into country + national digits (for editing an existing phone). */
+/** Start a replacement with the previous country and an empty national number. */
 export function phoneFromE164(e164: string | null | undefined): PhoneValue {
   const parsed = e164 ? parsePhoneNumberFromString(e164) : undefined;
   return parsed?.country ? { country: parsed.country, digits: "" } : EMPTY_PHONE;
+}
+
+function CountryPicker({ country, onChange }: { country: CountryCode; onChange: (code: CountryCode) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const label = useId();
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const matches = COUNTRIES.filter(({ name, dial, code }) =>
+    name.toLowerCase().includes(term) || code.toLowerCase() === term || ("+" + dial).includes(term));
+  return (
+    <>
+      <button type="button" aria-label={`Country code ${country} +${getCountryCallingCode(country)}`}
+        aria-haspopup="dialog" className="flex shrink-0 cursor-pointer items-center gap-1 border-r border-line px-3 font-medium"
+        onClick={() => { setQuery(""); dialog.current?.showModal(); }}>
+        {country} +{getCountryCallingCode(country)} <ChevronDown className="size-4 text-muted" />
+      </button>
+      <dialog ref={dialog} aria-labelledby={label}
+        className="m-auto w-[min(90vw,23rem)] rounded-2xl bg-panel p-4 text-fg shadow-xl backdrop:bg-black/40">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 id={label} className="font-semibold">Choose country or region</h3>
+          <button type="button" onClick={() => dialog.current?.close()} className="cursor-pointer text-primary">Close</button>
+        </div>
+        <input autoFocus type="search" value={query} aria-label="Search countries" placeholder="Country or calling code"
+          className="mb-2 w-full rounded-lg bg-surface p-3"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              const first = matches[0];
+              if (first) { onChange(first.code); dialog.current?.close(); }
+            }
+          }}
+          onChange={(e) => setQuery(e.target.value)} />
+        <div className="h-[min(50dvh,22rem)] overflow-y-auto">
+          {!matches.length && <p className="p-3 text-muted">No matches</p>}
+          {matches.map(({ code, name, dial }) => (
+            <button type="button" key={code}
+              className="flex w-full cursor-pointer justify-between gap-2 rounded-lg p-3 text-left hover:bg-hover focus:bg-hover"
+              onClick={() => { onChange(code); dialog.current?.close(); }}>
+              {name} <span className="text-muted">+{dial}</span>
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
 }
 
 /** Country picker plus national number, formatted as you type. Pasting `+<code>…` switches the country. */
@@ -78,26 +124,10 @@ export function PhoneInput({
         "focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30",
       )}
     >
-      <div className="relative flex shrink-0 items-center border-r border-line">
-        <span className="pointer-events-none flex items-center gap-1 pl-3 pr-7 font-medium">
-          {value.country} +{getCountryCallingCode(value.country)}
-        </span>
-        <ChevronDown className="pointer-events-none absolute right-2 size-3.5 text-muted" />
-        <select
-          aria-label="Country code"
-          value={value.country}
-          onChange={(e) => onChange({ country: e.target.value as CountryCode, digits: value.digits })}
-          className="absolute inset-0 cursor-pointer opacity-0"
-        >
-          {COUNTRIES.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.name} (+{c.dial})
-            </option>
-          ))}
-        </select>
-      </div>
+      <CountryPicker country={value.country} onChange={(country) => onChange({ country, digits: value.digits })} />
       <input
         id={id}
+        aria-label="Phone number"
         type="tel"
         autoComplete="tel-national"
         inputMode="tel"

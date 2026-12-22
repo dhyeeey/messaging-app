@@ -22,6 +22,7 @@ class SecurityConfig {
 
     private static final String[] PUBLIC_PATHS = {
             "/auth/register",
+            "/auth/register/username",
             "/auth/register/verifications",
             "/auth/register/verifications/*/confirm",
             "/auth/login",

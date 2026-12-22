@@ -1,38 +1,48 @@
 "use client";
 
 import { MessageSquareText } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
-import { Spinner } from "@/components/ui";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ContactFlow } from "@/components/auth/contact-flow";
+import { RegistrationContext } from "@/components/auth/registration-context";
+import { Card, Spinner } from "@/components/ui";
 import { useSession } from "@/lib/auth/session";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
-  const { status } = useSession();
+  const { status, sessionId, signIn } = useSession();
+  const [registered, setRegistered] = useState<string | null>(null);
+  const pathname = usePathname();
+  const onboarding = pathname === "/register" && registered !== null && sessionId === registered;
 
   useEffect(() => {
-    if (status === "authenticated") {
-      window.location.replace("/chats");
-    }
-  }, [status]);
+    if (status === "authenticated" && !onboarding) window.location.replace("/chats");
+  }, [status, onboarding]);
 
-  if (status !== "anonymous") {
-    return (
-      <div className="flex h-full items-center justify-center text-muted">
-        <Spinner className="size-6" />
-      </div>
-    );
+  if (status === "loading" || (status === "authenticated" && !onboarding)) {
+    return <div className="flex h-full items-center justify-center text-muted"><Spinner className="size-6" /></div>;
   }
 
   return (
-    <div className="relative min-h-full bg-app">
-      {/* Green band behind the card, like WhatsApp Web's landing page. */}
-      <div aria-hidden className="absolute inset-x-0 top-0 h-56 bg-banner" />
-      <main className="relative mx-auto flex min-h-full w-full max-w-md flex-col px-4 py-10">
-        <div className="mb-8 flex items-center gap-2 text-white">
+    <div className="auth-layout relative h-full overflow-y-auto bg-app">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-52 bg-linear-to-br from-[#00695c] to-[#008069] dark:from-[#0b332f] dark:to-[#035346]" />
+      <main className="relative mx-auto w-full max-w-md px-4 py-7 sm:py-12">
+        <div className="mb-7 flex items-center justify-center gap-2 text-white">
           <MessageSquareText className="size-7" />
-          <span className="text-sm font-semibold uppercase tracking-wider">Messaging web</span>
+          <span className="text-xl font-semibold tracking-tight">Messaging</span>
         </div>
-        {children}
-        <p className="mt-6 text-center text-xs text-muted">Real-time messaging across all your devices.</p>
+        {onboarding ? (
+          <Card className="overflow-hidden">
+            <ContactFlow kind="phone" current={null} onboarding
+              onCancel={() => setRegistered(null)} onDone={() => setRegistered(null)} />
+          </Card>
+        ) : (
+          <RegistrationContext.Provider value={(session) => {
+            setRegistered(session.sessionId);
+            signIn(session);
+          }}>
+            {children}
+          </RegistrationContext.Provider>
+        )}
       </main>
     </div>
   );

@@ -59,6 +59,13 @@ public final class AuthDtos {
             @NotNull @Size(min = 8, max = 128) String newPassword) {
     }
 
+    public record ProfileRequest(@NotBlank @Size(max = 64) String displayName,
+                                 @NotBlank @Size(max = 32) String username) {
+    }
+
+    public record UsernameCheck(@NotBlank @Size(max = 32) String username, @NotNull UUID emailChallengeId) {
+    }
+
     public record AddEmailRequest(@NotBlank @Size(max = 254) String email) {
     }
 

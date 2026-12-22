@@ -17,6 +17,8 @@ public interface OtpChallengeRepository extends JpaRepository<OtpChallenge, UUID
     @Query("select c from OtpChallenge c where c.id = :id")
     Optional<OtpChallenge> findForUpdate(@Param("id") UUID id);
 
+    void deleteByUserIdAndPurpose(UUID userId, OtpPurpose purpose);
+
     @Modifying
     @Query(value = "DELETE FROM identity.otp_challenges WHERE expires_at < :before", nativeQuery = true)
     int deleteExpiredBefore(@Param("before") Instant before);

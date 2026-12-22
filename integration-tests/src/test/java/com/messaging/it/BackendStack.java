@@ -79,6 +79,7 @@ final class BackendStack implements AutoCloseable {
                 .withEnv("DB_URL", "jdbc:postgresql://postgres:5432/postgres")
                 .withEnv("DB_USERNAME", "postgres").withEnv("DB_PASSWORD", password)
                 .withEnv("AUTH_COOKIE_SECURE", "false")
+                .withEnv("AUTH_SMS_DELIVERY", "mailpit")
                 .withEnv("AUTH_EMAIL_DELIVERY", "smtp").withEnv("MAIL_HOST", "mailpit")
                 .withEnv("OTP_HMAC_SECRET", otpKey)
                 .withEnv("JWT_PRIVATE_KEY_PATH", "/private.pem").withEnv("JWT_PUBLIC_KEY_PATH", "/public.pem")

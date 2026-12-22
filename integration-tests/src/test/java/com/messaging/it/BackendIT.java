@@ -131,6 +131,37 @@ class BackendIT {
         }
     }
 
+    @Test
+    void phoneIsOptionalAndOnlyChangesAfterVerification() throws Exception {
+        User user = register();
+        String phone = "/auth/identities/phone";
+        String verify = "/auth/identities/verify";
+        assertTrue(get(stack.api, "/auth/me", user).get("phone").isNull());
+        var first = post(stack.api, phone, user, Map.of("phone", "+14155550123"));
+        assertTrue(get(stack.peerApi, "/auth/me", user).get("phone").isNull());
+        request(stack.peerApi, verify, user, Map.of("challengeId", first.get("challengeId").asString(),
+                "code", mailCode("14155550123@sms.local")), null);
+        var second = post(stack.peerApi, phone, user, Map.of("phone", "+14155550124"));
+        assertEquals("+14155550123", get(stack.api, "/auth/me", user).get("phone").asString());
+        String code = mailCode("14155550124@sms.local");
+        String challenge = second.get("challengeId").asString();
+        var wrong = Map.of("challengeId", challenge, "code", code.equals("000000") ? "111111" : "000000");
+        assertEquals(400, rawRequest(stack.api, verify, user, wrong, null).statusCode());
+        assertEquals("+14155550123", get(stack.api, "/auth/me", user).get("phone").asString());
+        var proof = Map.of("challengeId", challenge, "code", code);
+        request(stack.api, verify, user, proof, null);
+        assertEquals(400, rawRequest(stack.peerApi, verify, user, proof, null).statusCode());
+        assertEquals("+14155550124", get(stack.api, "/auth/me", user).get("phone").asString());
+
+        var remove = HttpRequest.newBuilder(stack.peerApi.resolve(phone))
+                .header("Authorization", "Bearer " + user.token()).DELETE().build();
+        assertEquals(204, http.send(remove, HttpResponse.BodyHandlers.discarding()).statusCode());
+        assertTrue(get(stack.api, "/auth/me", user).get("phone").isNull());
+        String username = "edit" + UUID.randomUUID().toString().substring(0, 8);
+        request(stack.peerApi, "/auth/profile", user, Map.of("displayName", "Updated", "username", username), null);
+        assertEquals(username, get(stack.api, "/auth/me", user).get("username").asString());
+    }
+
     private Map<String, String> message(String id) {
         return Map.of("conversationId", id, "clientMsgId", UUID.randomUUID().toString(),
                 "type", "TEXT", "body", "Hello");
@@ -163,8 +194,11 @@ class BackendIT {
 
         var device = Map.of("deviceId", UUID.randomUUID());
         String password = UUID.randomUUID().toString();
+        var check = Map.of("username", name, "emailChallengeId", challenge);
+        assertTrue(post(stack.api, "/auth/register/username", null, check).asBoolean());
         var created = post(stack.api, "/auth/register", null, Map.of("username", name, "displayName", name,
                 "password", password, "device", device, "email", email, "emailChallengeId", challenge));
+        assertEquals(400, rawRequest(stack.peerApi, "/auth/register/username", null, check, null).statusCode());
         var login = request(stack.peerApi, "/auth/login", null,
                 Map.of("identifier", name, "password", password, "device", device), null);
         String cookie = login.headers().firstValue("Set-Cookie").orElseThrow().split(";", 2)[0];
@@ -200,6 +234,13 @@ class BackendIT {
 
     private HttpResponse<String> request(URI base, String path, User user, Map<String, ?> body, String cookie)
             throws Exception {
+        var response = rawRequest(base, path, user, body, cookie);
+        assertEquals(2, response.statusCode() / 100, () -> path + " returned HTTP " + response.statusCode());
+        return response;
+    }
+
+    private HttpResponse<String> rawRequest(URI base, String path, User user, Map<String, ?> body, String cookie)
+            throws Exception {
         var builder = HttpRequest.newBuilder(base.resolve(path)).timeout(Duration.ofSeconds(15));
         if (user != null) builder.header("Authorization", "Bearer " + user.token());
         if (cookie != null) builder.header("Cookie", cookie);
@@ -207,8 +248,6 @@ class BackendIT {
             builder.header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
         }
-        var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(2, response.statusCode() / 100, () -> path + " returned HTTP " + response.statusCode());
-        return response;
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 }
