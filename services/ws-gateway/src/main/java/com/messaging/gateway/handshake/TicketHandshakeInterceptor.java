@@ -15,7 +15,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Authenticates the upgrade request with the one-time ticket in {@code ?ticket=} (D35, D48). The ticket is
+ * Authenticates the upgrade request with the one-time ticket in {@code ?ticket=}. The ticket is
  * consumed with {@code GETDEL}, so it works once; a missing, expired, reused or revoked ticket gets 401 and
  * no socket is opened. Valkey being down gets 503.
  */

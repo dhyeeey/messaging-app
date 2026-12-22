@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Authorization checks shared by every conversation endpoint. Users who never belonged to a conversation
- * get 404, so ids cannot be probed; former members keep read access to what they could see (D32).
+ * get 404, so ids cannot be probed; former members keep read access to what they could see.
  */
 @Component
 public class ConversationAccess {

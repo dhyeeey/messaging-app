@@ -1,6 +1,6 @@
 package com.messaging.gateway.frame;
 
-/** Frame types ({@code t}) the gateway handles itself; see docs/architecture/09-websocket-protocol.md. */
+/** Frame types ({@code t}) the gateway handles itself. */
 public final class FrameTypes {
 
     public static final String PING = "ping";

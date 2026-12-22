@@ -4,9 +4,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Active member ids per conversation, kept in Valkey for services without database access (D20): the
+ * Active member ids per conversation, kept in Valkey for services without database access: the
  * gateway uses it to authorize and fan out typing. The worker reads recipients from the database under the
- * conversation lock instead (D47).
+ * conversation lock instead.
  */
 public interface MembershipCache {
 

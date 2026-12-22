@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * @param peerUserId         the other user of a DIRECT conversation, null for groups
  * @param unreadCount        visible messages after the member's read cursor
- * @param lastMessagePreview the newest visible message, null when the member can see none (D52)
+ * @param lastMessagePreview the newest visible message, null when the member can see none
  */
 public record ConversationView(
         UUID id,

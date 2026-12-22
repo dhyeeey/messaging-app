@@ -1,7 +1,7 @@
 --liquibase formatted sql
 
 --changeset messaging:identity-0001-users
---comment: Accounts. Usernames are lowercase handles normalized by the application (D42).
+--comment: Accounts. Usernames are lowercase handles normalized by the application.
 CREATE TABLE identity.users (
     id             uuid         PRIMARY KEY,
     username       varchar(32)  NOT NULL,
@@ -18,7 +18,7 @@ CREATE UNIQUE INDEX users_username_uk ON identity.users (username);
 --rollback DROP TABLE identity.users;
 
 --changeset messaging:identity-0001-user-identities
---comment: Verified email/phone per user (D44, D62). Rows exist only after verification; every account has an email.
+--comment: Verified email/phone per user. Rows exist only after verification; every account has an email.
 CREATE TABLE identity.user_identities (
     id                uuid         PRIMARY KEY,
     user_id           uuid         NOT NULL REFERENCES identity.users (id) ON DELETE CASCADE,
@@ -35,7 +35,7 @@ CREATE UNIQUE INDEX user_identities_user_type_uk ON identity.user_identities (us
 --rollback DROP TABLE identity.user_identities;
 
 --changeset messaging:identity-0001-otp-challenges
---comment: Verification codes for sign-up, adding an identifier and password reset (D62). A confirmed
+--comment: Verification codes for sign-up, adding an identifier and password reset. A confirmed
 --comment: REGISTER_* challenge (consumed_at set) is the proof that sign-up redeems once (redeemed_at).
 CREATE TABLE identity.otp_challenges (
     id           uuid         PRIMARY KEY,

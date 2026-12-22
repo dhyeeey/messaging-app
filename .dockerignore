@@ -12,12 +12,10 @@ frontend/.swc
 
 # Not needed to compile the Spring images
 frontend
-docs
 logs
 .secrets
 deploy
 *.md
-AGENTS.md
 
 # Local/dev noise
 .env

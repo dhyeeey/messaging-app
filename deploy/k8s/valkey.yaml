@@ -1,5 +1,5 @@
 # valkey-io/valkey-operator ValkeyCluster (v1alpha1, early development — confirm CRD before apply).
-# Cluster mode is required for sharded Pub/Sub (SPUBLISH / SSUBSCRIBE on gw:{gatewayId}, D28).
+# Cluster mode is required for sharded Pub/Sub (SPUBLISH / SSUBSCRIBE on gw:{gatewayId}).
 # 3 shards × 1 replica = 6 pods; add shards to scale horizontally.
 apiVersion: valkey.io/v1alpha1
 kind: ValkeyCluster

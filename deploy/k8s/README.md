@@ -1,12 +1,12 @@
 # Operator custom resources
 
-These manifests are **stubs** for a real cluster. They are not applied by Helm (D51). Install the operators first, then apply this directory, then install the platform chart.
+These manifests are **stubs** for a real cluster. They are not applied by Helm. Install the operators first, then apply this directory, then install the platform chart.
 
 Look up current operator versions at install time. The APIs below matched CloudNativePG `postgresql.cnpg.io/v1`, Strimzi `kafka.strimzi.io/v1` (Kafka 4.3.1 / operator 1.3.x), KEDA `keda.sh/v1alpha1`, and valkey-io `ValkeyCluster` `valkey.io/v1alpha1` (alpha — expect the CRD to move).
 
 ## 1. Operators
 
-Typical install (owner runs these; pin versions from the project docs):
+Choose operator versions compatible with your cluster before running these commands.
 
 ```powershell
 # ingress-nginx
@@ -38,7 +38,7 @@ kubectl create namespace messaging
 
 Copy [app-secrets.yaml.example](app-secrets.yaml.example), fill real values, apply. Never commit the filled file.
 
-JWT PEMs: see `docs/guide/04-jwt-signing-keys.md`. CNPG creates `messaging-pg-app` (`username` / `password`) when the Cluster is ready.
+Supply the JWT signing key pair in the `private.pem` and `public.pem` fields of `messaging-jwt`. CNPG creates `messaging-pg-app` (`username` / `password`) when the Cluster is ready.
 
 ## 3. Data plane
 
@@ -63,4 +63,4 @@ Wait until Postgres, Kafka and Valkey report Ready before `helm upgrade --instal
 
 Apps currently use Spring Data Redis **standalone** (`VALKEY_HOST` / `VALKEY_PORT`). Sharded Pub/Sub (`SPUBLISH`) works on a cluster node; switching to `spring.data.redis.cluster.nodes` is a follow-up once the operator's DNS layout is confirmed.
 
-`SPRING_KAFKA_ADMIN_AUTO_CREATE=false` because topics are `KafkaTopic` CRs here (D40).
+`SPRING_KAFKA_ADMIN_AUTO_CREATE=false` because topics are `KafkaTopic` CRs here.

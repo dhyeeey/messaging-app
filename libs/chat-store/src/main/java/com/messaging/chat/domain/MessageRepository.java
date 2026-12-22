@@ -10,7 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * Read queries take explicit {@code seq} bounds so callers always clamp to the member's visible range
- * {@code (joinedSeq, leftSeq]} (D32) in SQL rather than filtering pages afterwards.
+ * {@code (joinedSeq, leftSeq]} in SQL rather than filtering pages afterwards.
  */
 public interface MessageRepository extends JpaRepository<Message, MessageId> {
 

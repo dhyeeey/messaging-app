@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Reading messages. Sending, editing and deleting go over WebSocket (D26). */
+/** Reading messages. Sending, editing and deleting go over WebSocket. */
 @RestController
 @RequestMapping("/conversations/{conversationId}")
 class MessageController {
@@ -42,7 +42,7 @@ class MessageController {
         return queries.message(user.userId(), conversationId, messageId);
     }
 
-    /** Incremental sync of one conversation by event position (D18, D45). */
+    /** Incremental sync of one conversation by event position. */
     @GetMapping("/changes")
     ChangesPage changes(CurrentUser user, @PathVariable UUID conversationId, @RequestParam long sinceEventSeq,
                         @RequestParam(required = false) Integer limit) {

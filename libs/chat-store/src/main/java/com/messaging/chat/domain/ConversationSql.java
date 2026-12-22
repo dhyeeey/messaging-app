@@ -81,7 +81,7 @@ public class ConversationSql {
 
     /**
      * Points {@code last_message_*} at the newest non-deleted message (or clears them). {@code last_seq} is
-     * unchanged so positions stay gapless after a soft-delete (D18).
+     * unchanged so positions stay gapless after a soft-delete.
      */
     @Transactional
     public void refreshLastVisibleMessage(UUID conversationId, Instant now) {

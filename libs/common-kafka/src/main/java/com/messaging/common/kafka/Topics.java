@@ -1,7 +1,7 @@
 package com.messaging.common.kafka;
 
 /**
- * Kafka topic names shared by producers and consumers. See docs/architecture/05-message-flow.md.
+ * Kafka topic names shared by producers and consumers.
  */
 public final class Topics {
 

@@ -112,7 +112,7 @@ public class ConversationService {
             }
             long seq = systemMessages.append(conversation.getId(), me, SystemEvent.GROUP_CREATED,
                     Map.of("userIds", SystemMessages.ids(others), "title", title), now);
-            // The creator has seen their own system message (D36).
+            // The creator has seen their own system message.
             conversationSql.raiseCursorsTo(conversation.getId(), List.of(me), seq);
             events.publishEvent(new MembershipChanged(conversation.getId()));
             return conversation.getId();

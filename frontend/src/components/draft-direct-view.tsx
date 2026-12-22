@@ -18,7 +18,7 @@ const MAX_BODY_BYTES = 65536;
 const encoder = new TextEncoder();
 
 /**
- * Draft direct chat for a peer who does not yet have a conversation row (D57). Looks like a normal
+ * Draft direct chat for a peer who does not yet have a conversation row. Looks like a normal
  * chat; {@code POST /conversations/direct} runs only when the first message is sent.
  */
 export function DraftDirectView({ userId }: { userId: string }) {

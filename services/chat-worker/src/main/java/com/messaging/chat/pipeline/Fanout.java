@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 /**
  * Live delivery after commit: one pipelined presence lookup, then one {@code SPUBLISH} per gateway pod.
  * Best effort; failures are logged and never fail the record, because Postgres plus REST sync is the
- * durable path. Runs inline on the partition thread, which is why group size is capped (D25).
+ * durable path. Runs inline on the partition thread, which is why group size is capped.
  */
 @Component
 class Fanout {

@@ -18,7 +18,7 @@ function normalize(text: string): string {
   return text.trim().replace(/^@/, "").replace(/\s+/g, " ").toLowerCase();
 }
 
-/** Debounced people search (D56). Results are also cached in the user directory for names elsewhere. */
+/** Debounced people search. Results are also cached in the user directory for names elsewhere. */
 export function usePeopleSearch(text: string) {
   const typed = normalize(text);
   const [query, setQuery] = useState(typed);
@@ -52,7 +52,7 @@ export function usePeopleSearch(text: string) {
 }
 
 /**
- * Opens a direct chat with a user without creating one on click (D57). If a DIRECT conversation with
+ * Opens a direct chat with a user without creating one on click. If a DIRECT conversation with
  * them is already in the chat list, navigates there; otherwise opens the draft route
  * {@code /chats/with/{userId}}. The conversation row is created only when the first message is sent.
  */

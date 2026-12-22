@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Starts the Next.js web client (pnpm dev --webpack, D60) on http://localhost:3000 in its own window.
+    Starts the Next.js web client (pnpm dev --webpack) on http://localhost:3000 in its own window.
 .EXAMPLE
     .\scripts\start-frontend.ps1             # installs packages on first run
     .\scripts\start-frontend.ps1 -Install    # force pnpm install (after package.json changes)

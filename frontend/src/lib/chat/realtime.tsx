@@ -32,7 +32,7 @@ const ERROR_TEXT: Record<string, string> = {
 
 interface RealtimeContextValue {
   sendMessage: (conversationId: string, body: string, replyToMessageId?: string) => void;
-  /** Soft-deletes a message for everyone (D61). */
+  /** Soft-deletes a message for everyone. */
   deleteMessage: (conversationId: string, messageId: string) => void;
   retry: (clientMsgId: string) => void;
   /** Sends receipt.read up to {@code seq} once per new position. */
@@ -45,7 +45,7 @@ const RealtimeContext = createContext<RealtimeContextValue | null>(null);
 
 /**
  * Owns the tab's WebSocket and wires frames into the chat store and the conversation list. Live delivery is
- * best effort: after every reconnect and on {@code resync} the client catches up through REST (D45).
+ * best effort: after every reconnect and on {@code resync} the client catches up through REST.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { status, user, dropSession } = useSession();
@@ -125,7 +125,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const markRead = useCallback(
     (conversationId: string, seq: number) => {
       if (seq > 0 && document.visibilityState === "visible") {
-        // D47: this connection is skipped in receipt.update fan-out, so badges must move locally.
+        // This connection is skipped in receipt.update fan-out, so badges must move locally.
         useChatStore.getState().markLocalRead(conversationId, seq);
         applyReadCursor(queryClient, conversationId, seq);
         sendReceipt("receipt.read", conversationId, seq);

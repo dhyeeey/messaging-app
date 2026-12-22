@@ -30,7 +30,7 @@ function SearchBox({ value, onChange, autoFocus }: { value: string; onChange: (v
   );
 }
 
-/** Start a direct chat (pick one person) or a group (title + picked members), both from people search (D56). */
+/** Start a direct chat (pick one person) or a group (title + picked members), both from people search. */
 export function NewConversation({
   mode,
   onDone,

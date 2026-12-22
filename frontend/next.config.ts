@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Same-origin API access (D50): the browser only calls this origin; Next proxies to the services.
+// Same-origin API access: the browser only calls this origin; Next proxies to the services.
 // In Kubernetes the ingress does the same path routing.
 const authUrl = process.env.AUTH_URL ?? "http://localhost:8081";
 const chatApiUrl = process.env.CHAT_API_URL ?? "http://localhost:8082";

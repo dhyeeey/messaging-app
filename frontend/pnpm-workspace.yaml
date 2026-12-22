@@ -1,4 +1,4 @@
-# pnpm settings for the web client (D53). pnpm runs dependency install scripts only when allowed here.
+# pnpm settings for the web client. pnpm runs dependency install scripts only when allowed here.
 allowBuilds:
   # Optional dependency of next. Prebuilt @img/* binaries are installed without scripts; the script only
   # compiles libvips from source as a fallback, and the client does not use next/image.

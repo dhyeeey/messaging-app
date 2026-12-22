@@ -6,10 +6,14 @@ $ErrorActionPreference = "Stop"
 $RepoRoot   = Split-Path -Parent $PSScriptRoot
 $LogDir     = Join-Path $RepoRoot "logs"
 $SecretsDir = Join-Path $RepoRoot ".secrets"
+$ComposeEnvFile = Join-Path $RepoRoot "deploy/docker-compose/.env"
+if (-not (Test-Path -LiteralPath $ComposeEnvFile -PathType Leaf)) {
+    $ComposeEnvFile = Join-Path $RepoRoot "deploy/docker-compose/.env.example"
+}
 $ComposeArgs = @(
     "compose",
     "-f", (Join-Path $RepoRoot "deploy/docker-compose/compose.yml"),
-    "--env-file", (Join-Path $RepoRoot "deploy/docker-compose/.env.dev")
+    "--env-file", $ComposeEnvFile
 )
 # The PowerShell executable running this script (powershell.exe or pwsh.exe), used for child windows.
 $ShellExe = (Get-Process -Id $PID).Path
@@ -33,7 +37,7 @@ function Assert-Command([string]$Name, [string]$Hint) {
 }
 
 function Assert-Java {
-    Assert-Command "java" "Install JDK 25 and put it first on PATH (docs/guide/01-prerequisites.md)."
+    Assert-Command "java" "Install JDK 25 and put it first on PATH."
     # cmd merges stderr so Windows PowerShell does not turn `java -version` output into errors.
     $version = (cmd /c "java -version 2>&1" | Select-Object -First 1)
     if ($version -notmatch '"25[".]') {
@@ -42,7 +46,7 @@ function Assert-Java {
 }
 
 function Assert-Node {
-    Assert-Command "node" "Install Node.js 24 LTS (docs/guide/01-prerequisites.md)."
+    Assert-Command "node" "Install Node.js 24 LTS."
     Assert-Command "pnpm" "Run 'corepack enable' once (ships with Node 24), or 'npm install -g pnpm@12.11.2'."
     $major = [int]((node -v).TrimStart("v").Split(".")[0])
     if ($major -lt 24) {
@@ -110,13 +114,13 @@ function Set-DefaultEnv([string]$Name, [string]$Value) {
     }
 }
 
-# Local environment for the services (docs/guide/03-configuration.md). Precedence: variables already set in
-# this terminal, then scripts\.env.local (your overrides, git-ignored), then the local defaults below.
+# Service settings use the first available value in this order.
+# Shell environment, scripts\.env.local, selected Compose env file, built-in defaults.
 function Import-DevEnv {
     $overrides = Read-EnvFile (Join-Path $PSScriptRoot ".env.local")
     foreach ($key in $overrides.Keys) { Set-DefaultEnv $key $overrides[$key] }
 
-    $compose = Read-EnvFile (Join-Path $RepoRoot "deploy/docker-compose/.env.dev")
+    $compose = Read-EnvFile $ComposeEnvFile
     foreach ($key in $compose.Keys) { Set-DefaultEnv $key $compose[$key] }
 
     # The browser drops Secure cookies on http://localhost, so the session would not survive a reload.

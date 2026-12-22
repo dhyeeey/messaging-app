@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MessageSchema } from "@/lib/api/types";
 
-// WebSocket frames (contracts schemas/ws, docs/architecture/09-websocket-protocol.md).
+// WebSocket frame schemas live in contracts/src/main/resources/schemas/ws.
 
 export const PROTOCOL_VERSION = 1;
 

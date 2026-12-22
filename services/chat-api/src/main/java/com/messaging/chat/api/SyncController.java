@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Conversation-level catch-up (D19): which conversations and memberships changed since the client's last
+ * Conversation-level catch-up: which conversations and memberships changed since the client's last
  * sync. The client then calls {@code /conversations/{id}/changes} for each one it holds a cursor for.
  */
 @RestController

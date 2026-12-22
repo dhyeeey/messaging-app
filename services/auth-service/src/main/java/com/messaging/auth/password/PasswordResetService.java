@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Forgot / reset password. The code always goes to the account's verified email (D62). "Forgot" always
+ * Forgot / reset password. The code always goes to the account's verified email. "Forgot" always
  * answers the same way, whether or not the account exists, so it cannot be used to discover accounts.
  * A successful reset logs out every device.
  */

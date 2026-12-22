@@ -45,7 +45,7 @@ resources:
     cpu: "1"
     memory: 1Gi
 
-# GATEWAY_ID from spec.nodeName is wrong; use the pod name (D28).
+# GATEWAY_ID from spec.nodeName is wrong; use the pod name.
 gatewayIdFromPodName: false
 
 env: {}

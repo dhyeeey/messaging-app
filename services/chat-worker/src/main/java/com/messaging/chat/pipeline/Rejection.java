@@ -10,6 +10,6 @@ enum Rejection {
     INVALID_REPLY,
     /** Message type other than TEXT, or attachments (media comes in a later phase). */
     UNSUPPORTED_TYPE,
-    /** Actor is a member but may not delete this message (D61: groups = own only; system messages). */
+    /** Members may delete only their own messages in groups. System messages cannot be deleted. */
     NOT_ALLOWED
 }

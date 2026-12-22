@@ -34,7 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Sign-up (D62). The email (always) and the phone (optional) are each confirmed with a code before the form is
+ * Sign-up. The email (always) and the phone (optional) are each confirmed with a code before the form is
  * submitted; a confirmed challenge is the proof that {@link #register} redeems once. Nothing is created until
  * then, so nobody can squat a username, email or phone they do not control.
  */

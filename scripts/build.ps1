@@ -18,7 +18,7 @@ param(
 Assert-Java
 
 $maven = if (-not $NoDaemon -and (Get-Command "mvnd" -ErrorAction SilentlyContinue)) { "mvnd" } else { "mvn" }
-Assert-Command $maven "Install Maven 3.9+ or the Maven Daemon (docs/guide/01-prerequisites.md)."
+Assert-Command $maven "Install Maven 3.9+ or the Maven Daemon."
 
 $goals = @()
 if ($Clean) { $goals += "clean" }

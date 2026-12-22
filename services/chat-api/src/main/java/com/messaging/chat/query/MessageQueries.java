@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * History and incremental sync of one conversation, clamped to what the caller may see: messages with
- * {@code joinedSeq < seq <= leftSeq} (D32). Former members keep read access up to the point they left.
+ * {@code joinedSeq < seq <= leftSeq}. Former members keep read access up to the point they left.
  */
 @Component
 public class MessageQueries {
@@ -70,7 +70,7 @@ public class MessageQueries {
 
     /**
      * One message the caller may see; used to resolve reply quotes and jump targets outside the loaded window.
-     * Soft-deleted messages are not returned (D61); use {@link #changes} for tombstones after a missed live
+     * Soft-deleted messages are not returned; use {@link #changes} for tombstones after a missed live
      * {@code msg.deleted}.
      */
     public MessageView message(UUID userId, UUID conversationId, UUID messageId) {
@@ -83,7 +83,7 @@ public class MessageQueries {
     }
 
     /**
-     * Messages created, edited, deleted or reacted to after {@code sinceEventSeq}, in event order (D18).
+     * Messages created, edited, deleted or reacted to after {@code sinceEventSeq}, in event order.
      * Includes tombstones so a client that missed {@code msg.deleted} can drop the bubble. History pages omit
      * deleted rows. The conversation's event position is read before the messages: events are committed in
      * order (the conversation row lock is held until commit), so everything up to that position is already visible.
