@@ -8,10 +8,6 @@
 Assert-Command "docker" "Install Docker Desktop and make sure it is running."
 Import-DevEnv
 
-if (-not (Test-Port 54321)) {
-    throw "Postgres is not reachable on localhost:54321. Start it with .\scripts\infra.ps1 up"
-}
-
 $files = @(
     (Join-Path $PSScriptRoot "seed\seed.sql"),
     (Join-Path $PSScriptRoot "seed\messages.sql")
@@ -21,7 +17,10 @@ foreach ($file in $files) {
 }
 
 $user = $env:DB_USERNAME
-if (-not $user) { $user = "root" }
+if (-not $user) { throw "Set DB_USERNAME in deploy/docker-compose/.env before seeding." }
+
+& docker @ComposeArgs exec -T postgres pg_isready -U $user -d messaging
+if ($LASTEXITCODE -ne 0) { throw "Compose PostgreSQL is not ready." }
 
 Write-Step "Loading seed.sql then messages.sql (truncates identity + chat first)"
 $sql = ($files | ForEach-Object { Get-Content -Raw -Encoding utf8 $_ }) -join "`n"

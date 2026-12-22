@@ -5,6 +5,7 @@
     .\scripts\status.ps1
 #>
 . "$PSScriptRoot\_common.ps1"
+$Services = @(Get-BackendServices)
 
 $rows = @(
     [pscustomobject]@{ Component = "postgres";   Address = "localhost:54321";       Status = $(if (Test-Port 54321) { "up" } else { "down" }) },

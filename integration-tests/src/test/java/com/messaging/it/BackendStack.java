@@ -97,6 +97,9 @@ final class BackendStack implements AutoCloseable {
     private GenericContainer<?> authService(String alias, Transferable privateKey, Transferable publicKey) {
         return databaseApp(alias, "auth-service", 8081)
                 .withEnv("AUTH_COOKIE_SECURE", "false")
+                .withEnv("MAIL_PORT", "1025").withEnv("MAIL_FROM", "test@example.test")
+                .withEnv("MAIL_SMTP_AUTH", "false").withEnv("MAIL_STARTTLS", "false")
+                .withEnv("PASSWORD_HASHING_THREADS", "2").withEnv("DEFAULT_PHONE_REGION", "IN")
                 .withEnv("AUTH_SMS_DELIVERY", "mailpit")
                 .withEnv("AUTH_EMAIL_DELIVERY", "smtp").withEnv("MAIL_HOST", "mailpit")
                 .withEnv("OTP_HMAC_SECRET", otpKey)
@@ -112,6 +115,12 @@ final class BackendStack implements AutoCloseable {
                 .withCopyFileToContainer(MountableFile.forHostPath(jar), "/app.jar")
                 .withCommand("java", "-XX:ActiveProcessorCount=2", "-Xmx320m", "-jar", "/app.jar")
                 .withEnv("KAFKA_BOOTSTRAP", "kafka:9092").withEnv("VALKEY_HOST", "valkey")
+                .withEnv("PORT", Integer.toString(port))
+                .withEnv("DB_POOL_SIZE", "4").withEnv("VALKEY_PORT", "6379")
+                .withEnv("GATEWAY_ALLOWED_ORIGINS", "http://localhost:3000")
+                .withEnv("AUTH_ISSUER", "integration").withEnv("CHAT_MAX_GROUP_SIZE", "256")
+                .withEnv("KAFKA_DLQ_PARTITIONS", "1").withEnv("KAFKA_TOPIC_REPLICAS", "1")
+                .withEnv("MESSAGE_CONCURRENCY", "2").withEnv("RECEIPT_CONCURRENCY", "2")
                 .withExposedPorts(port)
                 .waitingFor(Wait.forHttp("/actuator/health").withStartupTimeout(Duration.ofMinutes(2)));
     }

@@ -30,6 +30,8 @@ keda:
     threshold: "100"
 
 env:
+  AUTH_ISSUER: "messaging-auth"
+  CHAT_MAX_GROUP_SIZE: "256"
   PORT: "8082"
   DB_POOL_SIZE: "4"
   DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging

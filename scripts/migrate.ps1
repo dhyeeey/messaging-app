@@ -9,9 +9,7 @@
 Assert-Java
 Import-DevEnv
 
-if (-not (Test-Port 54321)) {
-    throw "Postgres is not reachable on localhost:54321. Start it with .\scripts\infra.ps1 up"
-}
+Assert-DatabaseEndpoint
 
 $modules = @("auth-service", "chat-api")
 if ($modules | Where-Object { -not (Find-ServiceJar $_) }) {

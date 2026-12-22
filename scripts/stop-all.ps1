@@ -12,6 +12,7 @@ param(
 )
 
 . "$PSScriptRoot\_common.ps1"
+$Services = @(Get-BackendServices)
 
 Write-Step "Stopping applications"
 $apps = @($Frontend) + @($Services)

@@ -1,15 +1,18 @@
 spring:
+  config:
+    # Local launches use the repository root. Containers supply environment variables directly.
+    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: chat-worker
   threads:
     virtual:
       enabled: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:54321/messaging}
+    url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
-      maximum-pool-size: ${DB_POOL_SIZE:10}
+      maximum-pool-size: ${DB_POOL_SIZE}
       connection-timeout: 5000
   jpa:
     open-in-view: false
@@ -28,10 +31,10 @@ spring:
     sql-dialect: POSTGRES
   data:
     redis:
-      host: ${VALKEY_HOST:localhost}
-      port: ${VALKEY_PORT:6379}
+      host: ${VALKEY_HOST}
+      port: ${VALKEY_PORT}
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP}
     consumer:
       group-id: chat-worker
       enable-auto-commit: false
@@ -48,15 +51,15 @@ spring:
 messaging:
   kafka:
     topics:
-      inbound-partitions: ${KAFKA_INBOUND_PARTITIONS:48}
-      dlq-partitions: ${KAFKA_DLQ_PARTITIONS:6}
-      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+      inbound-partitions: ${KAFKA_INBOUND_PARTITIONS}
+      dlq-partitions: ${KAFKA_DLQ_PARTITIONS}
+      replicas: ${KAFKA_TOPIC_REPLICAS}
   processing:
-    message-concurrency: ${MESSAGE_CONCURRENCY:2}
-    receipt-concurrency: ${RECEIPT_CONCURRENCY:2}
+    message-concurrency: ${MESSAGE_CONCURRENCY}
+    receipt-concurrency: ${RECEIPT_CONCURRENCY}
 
 server:
-  port: ${PORT:8092}
+  port: ${PORT:${CHAT_WORKER_PORT}}
   shutdown: graceful
 
 management:

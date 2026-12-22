@@ -16,7 +16,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("messaging.gateway")
 public record GatewayProperties(
         String id,
-        @DefaultValue("http://localhost:3000") List<String> allowedOrigins,
+        List<String> allowedOrigins,
         @DefaultValue("131072") int maxFrameBytes,
         @DefaultValue("256") int outboundQueueSize,
         @DefaultValue("30s") Duration heartbeatInterval,

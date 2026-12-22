@@ -30,6 +30,15 @@ keda:
     threshold: "100"
 
 env:
+  MAIL_HOST: ""
+  MAIL_PORT: "25"
+  MAIL_FROM: "Messaging <no-reply@messaging.local>"
+  MAIL_SMTP_AUTH: "false"
+  MAIL_STARTTLS: "false"
+  AUTH_EMAIL_DELIVERY: "log"
+  AUTH_SMS_DELIVERY: "disabled"
+  PASSWORD_HASHING_THREADS: "0"
+  DEFAULT_PHONE_REGION: "IN"
   PORT: "8081"
   DB_POOL_SIZE: "4"
   DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging

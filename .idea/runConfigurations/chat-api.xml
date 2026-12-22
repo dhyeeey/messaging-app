@@ -3,11 +3,7 @@
     <module name="chat-api" />
     <option name="SHORTEN_COMMAND_LINE" value="ARGS_FILE" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.messaging.chat.ChatApiApplication" />
-    <envs>
-      <env name="DB_USERNAME" value="root" />
-      <env name="DB_PASSWORD" value="root" />
-      <env name="VALKEY_TCP_KEEPALIVE" value="false" />
-    </envs>
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>

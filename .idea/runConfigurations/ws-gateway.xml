@@ -4,10 +4,7 @@
     <module name="ws-gateway" />
     <option name="SHORTEN_COMMAND_LINE" value="ARGS_FILE" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.messaging.gateway.WsGatewayApplication" />
-    <envs>
-      <env name="GATEWAY_ID" value="local-gateway-1" />
-      <env name="VALKEY_TCP_KEEPALIVE" value="false" />
-    </envs>
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>

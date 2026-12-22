@@ -1,15 +1,6 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="auth-service" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
-    <envs>
-      <env name="DB_USERNAME" value="root" />
-      <env name="DB_PASSWORD" value="root" />
-      <env name="AUTH_COOKIE_SECURE" value="false" />
-      <env name="AUTH_EMAIL_DELIVERY" value="smtp" />
-      <env name="MAIL_HOST" value="localhost" />
-      <env name="MAIL_PORT" value="1025" />
-      <env name="AUTH_SMS_DELIVERY" value="mailpit" />
-      <env name="VALKEY_TCP_KEEPALIVE" value="false" />
-    </envs>
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <module name="auth-service" />
     <option name="SHORTEN_COMMAND_LINE" value="ARGS_FILE" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.messaging.auth.AuthServiceApplication" />

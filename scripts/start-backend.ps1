@@ -14,16 +14,16 @@ param(
 )
 
 . "$PSScriptRoot\_common.ps1"
+$Services = @(Get-BackendServices)
 Assert-Java
 Import-DevEnv
 
-foreach ($port in @(54321, 6379, 9092)) {
-    if (-not (Test-Port $port)) {
-        throw "Infrastructure is not running (localhost:$port closed). Start it with .\scripts\infra.ps1 up"
-    }
-}
-
 $selected = @($Services | Where-Object { -not $Only -or $Only -contains $_.Name })
+if ($selected.Name -ne "ws-gateway") { Assert-DatabaseEndpoint }
+if ($selected.Name -ne "chat-api") { Assert-KafkaEndpoint }
+if (-not (Test-Port $env:VALKEY_PORT $env:VALKEY_HOST)) {
+    throw "Valkey is unreachable. Check VALKEY_HOST, VALKEY_PORT and the Valkey service."
+}
 $started = @()
 foreach ($service in $selected) {
     if (Test-Port $service.Port) {

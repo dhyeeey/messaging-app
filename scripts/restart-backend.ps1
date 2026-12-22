@@ -15,6 +15,7 @@ param(
 )
 
 . "$PSScriptRoot\_common.ps1"
+$Services = @(Get-BackendServices)
 $started = Get-Date
 
 # Stop first: Windows locks the jars of running services, so the build could not replace them.

@@ -15,12 +15,6 @@ $ComposeArgs = @(
 # The PowerShell executable running this script (powershell.exe or pwsh.exe), used for child windows.
 $ShellExe = (Get-Process -Id $PID).Path
 
-$Services = @(
-    [pscustomobject]@{ Name = "auth-service"; Port = 8081 },
-    [pscustomobject]@{ Name = "chat-api"; Port = 8082 },
-    [pscustomobject]@{ Name = "chat-worker"; Port = 8092 },
-    [pscustomobject]@{ Name = "ws-gateway"; Port = 8083 }
-)
 $Frontend = [pscustomobject]@{ Name = "frontend"; Port = 3000; Dir = (Join-Path $RepoRoot "frontend") }
 
 function Write-Step([string]$Message) { Write-Host "==> $Message" -ForegroundColor Cyan }
@@ -51,16 +45,34 @@ function Assert-Node {
     }
 }
 
-function Test-Port([int]$Port) {
+function Test-Port([int]$Port, [string]$Server = "127.0.0.1") {
     $client = New-Object System.Net.Sockets.TcpClient
     try {
-        $connect = $client.BeginConnect("127.0.0.1", $Port, $null, $null)
+        $connect = $client.BeginConnect($Server, $Port, $null, $null)
         return ($connect.AsyncWaitHandle.WaitOne(300) -and $client.Connected)
     } catch {
         return $false
     } finally {
         $client.Close()
     }
+}
+
+function Assert-DatabaseEndpoint {
+    # Let the JDBC driver handle multi-host URLs and implicit ports.
+    if ($env:DB_URL -match '^jdbc:postgresql://([^/,]+)(/|$)') {
+        $endpoint = [uri]("tcp://" + $Matches[1])
+        if ($endpoint.Port -gt 0 -and -not (Test-Port $endpoint.Port $endpoint.DnsSafeHost)) {
+            throw "PostgreSQL is unreachable. Check DB_URL and the database service."
+        }
+    }
+}
+
+function Assert-KafkaEndpoint {
+    foreach ($address in ($env:KAFKA_BOOTSTRAP -split ',')) {
+        $broker = [uri]("tcp://" + $address.Trim())
+        if (Test-Port $broker.Port $broker.DnsSafeHost) { return }
+    }
+    throw "No Kafka broker is reachable. Check KAFKA_BOOTSTRAP and the broker service."
 }
 
 function Get-PortOwner([int]$Port) {
@@ -126,10 +138,6 @@ function Import-DevEnv {
     $compose = Read-EnvFile $ComposeEnvFile
     foreach ($key in $compose.Keys) { Set-DefaultEnv $key $compose[$key] }
 
-    # The browser drops Secure cookies on http://localhost, so the session would not survive a reload.
-    Set-DefaultEnv "AUTH_COOKIE_SECURE" "false"
-    Set-DefaultEnv "GATEWAY_ID" "local-gateway-1"
-
     $privateKey = Join-Path $SecretsDir "jwt-private.pem"
     $publicKey  = Join-Path $SecretsDir "jwt-public.pem"
     if ((Test-Path $privateKey) -and (Test-Path $publicKey)) {
@@ -149,6 +157,23 @@ function Import-DevEnv {
             Set-Content -Path $secretFile -Value ([Convert]::ToBase64String($bytes)) -NoNewline
         }
         $env:OTP_HMAC_SECRET = (Get-Content $secretFile -Raw).Trim()
+    }
+}
+
+# Resolve ports for start, stop and status without importing credentials into unrelated processes.
+function Get-BackendServices {
+    Assert-ComposeEnvFile
+    $settings = Read-EnvFile $ComposeEnvFile
+    $overrides = Read-EnvFile (Join-Path $PSScriptRoot ".env.local")
+    foreach ($name in @("auth-service", "chat-api", "ws-gateway", "chat-worker")) {
+        $key = $name.ToUpperInvariant().Replace("-", "_") + "_PORT"
+        $port = [Environment]::GetEnvironmentVariable($key)
+        if (-not $port) { $port = $overrides[$key] }
+        if (-not $port) { $port = $settings[$key] }
+        if ($port -notmatch '^[0-9]{1,5}$' -or [int]$port -lt 1 -or [int]$port -gt 65535) {
+            throw "Set a valid $key in deploy/docker-compose/.env."
+        }
+        [pscustomobject]@{ Name = $name; Port = [int]$port }
     }
 }
 
