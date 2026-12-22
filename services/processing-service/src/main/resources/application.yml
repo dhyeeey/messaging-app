@@ -1,15 +1,18 @@
 spring:
+  config:
+    # Local launches use the repository root. Containers supply environment variables directly.
+    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: processing-service
   threads:
     virtual:
       enabled: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:54321/messaging}
+    url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
-      maximum-pool-size: ${DB_POOL_SIZE:10}
+      maximum-pool-size: ${DB_POOL_SIZE}
       connection-timeout: 5000
   jpa:
     open-in-view: false
@@ -33,24 +36,24 @@ spring:
     sql-dialect: POSTGRES
   data:
     redis:
-      host: ${VALKEY_HOST:localhost}
-      port: ${VALKEY_PORT:6379}
+      host: ${VALKEY_HOST}
+      port: ${VALKEY_PORT}
   mail:
     # Only used when messaging.auth.email.delivery=smtp or messaging.auth.sms.delivery=mailpit.
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:1025}
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
     properties:
-      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:false}
-      "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS:false}
-      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS:false}
+      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH}
+      "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS}
+      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS}
       # JavaMail waits forever by default.
       "[mail.smtp.connectiontimeout]": 5000
       "[mail.smtp.timeout]": 3000
       "[mail.smtp.writetimeout]": 5000
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP}
     consumer:
       group-id: chat-worker
       enable-auto-commit: false
@@ -67,15 +70,15 @@ spring:
 messaging:
   kafka:
     topics:
-      inbound-partitions: ${KAFKA_INBOUND_PARTITIONS:48}
-      dlq-partitions: ${KAFKA_DLQ_PARTITIONS:6}
-      revocation-partitions: ${KAFKA_REVOCATION_PARTITIONS:6}
-      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+      inbound-partitions: ${KAFKA_INBOUND_PARTITIONS}
+      dlq-partitions: ${KAFKA_DLQ_PARTITIONS}
+      revocation-partitions: ${KAFKA_REVOCATION_PARTITIONS}
+      replicas: ${KAFKA_TOPIC_REPLICAS}
   processing:
-    message-concurrency: ${MESSAGE_CONCURRENCY:2}
-    receipt-concurrency: ${RECEIPT_CONCURRENCY:2}
+    message-concurrency: ${MESSAGE_CONCURRENCY}
+    receipt-concurrency: ${RECEIPT_CONCURRENCY}
   chat:
-    max-group-size: ${CHAT_MAX_GROUP_SIZE:256}
+    max-group-size: ${CHAT_MAX_GROUP_SIZE}
     max-title-length: 128
     history-page-max: 100
     sync-page-max: 200
@@ -84,24 +87,24 @@ messaging:
     enabled: true
     table: identity.outbox_events
   security:
-    issuer: ${AUTH_ISSUER:messaging-auth}
+    issuer: ${AUTH_ISSUER}
   auth:
-    issuer: ${AUTH_ISSUER:messaging-auth}
+    issuer: ${AUTH_ISSUER}
     access-token-ttl: 10m
     refresh-token-ttl: 60d
     refresh-grace: 10s
     max-devices: 10
     ws-ticket-ttl: 30s
-    default-phone-region: ${DEFAULT_PHONE_REGION:IN}
-    password-hashing-threads: ${PASSWORD_HASHING_THREADS:0}
+    default-phone-region: ${DEFAULT_PHONE_REGION}
+    password-hashing-threads: ${PASSWORD_HASHING_THREADS}
     email:
       # log = write emails (including codes) to the log, local development only; smtp = send through spring.mail
-      delivery: ${AUTH_EMAIL_DELIVERY:log}
-      from: ${MAIL_FROM:Messaging <no-reply@messaging.local>}
+      delivery: ${AUTH_EMAIL_DELIVERY}
+      from: ${MAIL_FROM}
     sms:
       # disabled = no SMS provider yet: phone verification is rejected; mailpit = SMS sent as email to
       # <digits>@sms.local through spring.mail (local development); log = local development
-      delivery: ${AUTH_SMS_DELIVERY:disabled}
+      delivery: ${AUTH_SMS_DELIVERY}
     jwt:
       private-key-path: ${JWT_PRIVATE_KEY_PATH:}
       public-key-path: ${JWT_PUBLIC_KEY_PATH:}
@@ -112,10 +115,10 @@ messaging:
     cookie:
       name: refresh_token
       path: /auth
-      secure: ${AUTH_COOKIE_SECURE:true}
+      secure: ${AUTH_COOKIE_SECURE}
 
 server:
-  port: ${PORT:8081}
+  port: ${PORT:${PROCESSING_SERVICE_PORT}}
   shutdown: graceful
   # Trust X-Forwarded-* only from internal proxies (Tomcat RemoteIpValve defaults), so the scheme and client IP
   # behind the ingress are correct.

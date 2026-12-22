@@ -7,9 +7,6 @@
     </scripts>
     <node-interpreter value="project" />
     <package-manager value="pnpm" />
-    <envs>
-      <env name="NEXT_PUBLIC_WS_URL" value="ws://localhost:8083/ws" />
-    </envs>
     <method v="2" />
   </configuration>
 </component>

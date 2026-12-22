@@ -1,4 +1,7 @@
 spring:
+  config:
+    # Local launches use the repository root. Containers supply environment variables directly.
+    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: ws-gateway
   threads:
@@ -6,10 +9,10 @@ spring:
       enabled: true
   data:
     redis:
-      host: ${VALKEY_HOST:localhost}
-      port: ${VALKEY_PORT:6379}
+      host: ${VALKEY_HOST}
+      port: ${VALKEY_PORT}
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP}
     producer:
       acks: all
       properties:
@@ -26,15 +29,15 @@ spring:
 messaging:
   gateway:
     # gatewayId = pod name in Kubernetes; also the per-pod consumer group suffix for auth.session.revoked.
-    id: ${GATEWAY_ID:${HOSTNAME:local-gateway}}
-    allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:3000}
+    id: ${GATEWAY_ID}
+    allowed-origins: ${GATEWAY_ALLOWED_ORIGINS}
     max-frame-bytes: 131072
     outbound-queue-size: 256
     heartbeat-interval: 30s
     idle-timeout: 70s
 
 server:
-  port: ${PORT:8083}
+  port: ${PORT:${WS_GATEWAY_PORT}}
   shutdown: graceful
 
 management:

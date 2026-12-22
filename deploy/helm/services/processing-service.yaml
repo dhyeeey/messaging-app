@@ -45,6 +45,16 @@ keda:
         offsetResetPolicy: earliest
 
 env:
+  MAIL_HOST: ""
+  MAIL_PORT: "25"
+  MAIL_FROM: "Messaging <no-reply@messaging.local>"
+  MAIL_SMTP_AUTH: "false"
+  MAIL_STARTTLS: "false"
+  AUTH_EMAIL_DELIVERY: "log"
+  AUTH_SMS_DELIVERY: "disabled"
+  PASSWORD_HASHING_THREADS: "0"
+  DEFAULT_PHONE_REGION: "IN"
+  CHAT_MAX_GROUP_SIZE: "256"
   PORT: "8081"
   MESSAGE_CONCURRENCY: "2"
   RECEIPT_CONCURRENCY: "2"
