@@ -1,7 +1,4 @@
 spring:
-  config:
-    # Local launches use the repository root. Containers supply environment variables directly.
-    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: chat-api
   threads:
@@ -54,7 +51,7 @@ messaging:
     membership-cache-ttl: 24h
 
 server:
-  port: ${PORT:${CHAT_API_PORT}}
+  port: ${PORT}
   shutdown: graceful
 
 management:

@@ -7,10 +7,6 @@
 #>
 . "$PSScriptRoot\_common.ps1"
 Assert-Java
-Import-DevEnv
-
-Assert-DatabaseEndpoint
-
 $modules = @("auth-service", "chat-api")
 if ($modules | Where-Object { -not (Find-ServiceJar $_) }) {
     Write-Step "Building migration jars"
@@ -22,7 +18,10 @@ if ($modules | Where-Object { -not (Find-ServiceJar $_) }) {
 foreach ($module in $modules) {
     Write-Step "Migrating $module"
     $jar = Get-ServiceJar $module
-    & java -jar $jar --spring.profiles.active=migrate
-    if ($LASTEXITCODE -ne 0) { throw "Migration of $module failed (see the output above)." }
+    Invoke-WithServiceEnv $module {
+        Assert-DatabaseEndpoint
+        & java -jar $jar --spring.profiles.active=migrate
+        if ($LASTEXITCODE -ne 0) { throw "Migration of $module failed (see the output above)." }
+    }
 }
 Write-Ok "Identity and chat schemas are up to date"

@@ -1,7 +1,4 @@
 spring:
-  config:
-    # Local launches use the repository root. Containers supply environment variables directly.
-    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: chat-worker
   threads:
@@ -59,7 +56,7 @@ messaging:
     receipt-concurrency: ${RECEIPT_CONCURRENCY}
 
 server:
-  port: ${PORT:${CHAT_WORKER_PORT}}
+  port: ${PORT}
   shutdown: graceful
 
 management:

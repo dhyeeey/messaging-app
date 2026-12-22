@@ -1,7 +1,4 @@
 spring:
-  config:
-    # Local launches use the repository root. Containers supply environment variables directly.
-    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: auth-service
   threads:
@@ -97,7 +94,7 @@ messaging:
       secure: ${AUTH_COOKIE_SECURE}
 
 server:
-  port: ${PORT:${AUTH_SERVICE_PORT}}
+  port: ${PORT}
   shutdown: graceful
   # Trust X-Forwarded-* only from internal proxies (Tomcat RemoteIpValve defaults), so the scheme and client IP
   # behind the ingress are correct.

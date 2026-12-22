@@ -129,15 +129,33 @@ function Assert-ComposeEnvFile {
     }
 }
 
-# Shell variables take precedence over scripts\.env.local, deploy/docker-compose/.env and built-in defaults.
-function Import-DevEnv {
-    Assert-ComposeEnvFile
-    $overrides = Read-EnvFile (Join-Path $PSScriptRoot ".env.local")
-    foreach ($key in $overrides.Keys) { Set-DefaultEnv $key $overrides[$key] }
+function Read-ServiceEnv([string]$Name) {
+    $file = Join-Path $RepoRoot "services/$Name/.env"
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        throw "Copy services/$Name/.env.example to services/$Name/.env and fill in the settings."
+    }
+    return Read-EnvFile $file
+}
 
-    $compose = Read-EnvFile $ComposeEnvFile
-    foreach ($key in $compose.Keys) { Set-DefaultEnv $key $compose[$key] }
+# Keep each service's environment local to its launch, including during sequential migrations.
+function Invoke-WithServiceEnv([string]$Name, [scriptblock]$Action) {
+    $settings = Read-ServiceEnv $Name
+    $previous = @{}
+    try {
+        foreach ($key in $settings.Keys) {
+            $previous[$key] = [Environment]::GetEnvironmentVariable($key)
+            Set-DefaultEnv $key $settings[$key]
+        }
+        if ($Name -eq "auth-service") { Initialize-AuthSecrets }
+        & $Action
+    } finally {
+        foreach ($key in $previous.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $previous[$key])
+        }
+    }
+}
 
+function Initialize-AuthSecrets {
     $privateKey = Join-Path $SecretsDir "jwt-private.pem"
     $publicKey  = Join-Path $SecretsDir "jwt-public.pem"
     if ((Test-Path $privateKey) -and (Test-Path $publicKey)) {
@@ -162,16 +180,11 @@ function Import-DevEnv {
 
 # Resolve ports for start, stop and status without importing credentials into unrelated processes.
 function Get-BackendServices {
-    Assert-ComposeEnvFile
-    $settings = Read-EnvFile $ComposeEnvFile
-    $overrides = Read-EnvFile (Join-Path $PSScriptRoot ".env.local")
     foreach ($name in @("auth-service", "chat-api", "ws-gateway", "chat-worker")) {
-        $key = $name.ToUpperInvariant().Replace("-", "_") + "_PORT"
-        $port = [Environment]::GetEnvironmentVariable($key)
-        if (-not $port) { $port = $overrides[$key] }
-        if (-not $port) { $port = $settings[$key] }
+        $settings = Read-ServiceEnv $name
+        $port = if ($env:PORT) { $env:PORT } else { $settings["PORT"] }
         if ($port -notmatch '^[0-9]{1,5}$' -or [int]$port -lt 1 -or [int]$port -gt 65535) {
-            throw "Set a valid $key in deploy/docker-compose/.env."
+            throw "Set a valid PORT in services/$name/.env."
         }
         [pscustomobject]@{ Name = $name; Port = [int]$port }
     }
