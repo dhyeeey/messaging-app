@@ -1,7 +1,4 @@
 spring:
-  config:
-    # Local launches use the repository root. Containers supply environment variables directly.
-    import: "optional:file:./deploy/docker-compose/.env[.properties]"
   application:
     name: ws-gateway
   threads:
@@ -37,7 +34,7 @@ messaging:
     idle-timeout: 70s
 
 server:
-  port: ${PORT:${WS_GATEWAY_PORT}}
+  port: ${PORT}
   shutdown: graceful
 
 management:

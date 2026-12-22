@@ -6,7 +6,7 @@
 #>
 . "$PSScriptRoot\_common.ps1"
 Assert-Command "docker" "Install Docker Desktop and make sure it is running."
-Import-DevEnv
+Assert-ComposeEnvFile
 
 $files = @(
     (Join-Path $PSScriptRoot "seed\seed.sql"),
@@ -16,7 +16,7 @@ foreach ($file in $files) {
     if (-not (Test-Path $file)) { throw "Missing $file" }
 }
 
-$user = $env:DB_USERNAME
+$user = if ($env:DB_USERNAME) { $env:DB_USERNAME } else { (Read-EnvFile $ComposeEnvFile)["DB_USERNAME"] }
 if (-not $user) { throw "Set DB_USERNAME in deploy/docker-compose/.env before seeding." }
 
 & docker @ComposeArgs exec -T postgres pg_isready -U $user -d messaging

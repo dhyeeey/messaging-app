@@ -7,10 +7,6 @@
 #>
 . "$PSScriptRoot\_common.ps1"
 Assert-Java
-Import-DevEnv
-
-Assert-DatabaseEndpoint
-
 if (-not (Find-ServiceJar "processing-service")) {
     Write-Step "Building processing-service"
     & "$PSScriptRoot\build.ps1"
@@ -19,6 +15,9 @@ if (-not (Find-ServiceJar "processing-service")) {
 
 Write-Step "Migrating identity and chat"
 $jar = Get-ServiceJar "processing-service"
-& java -jar $jar --spring.profiles.active=migrate
-if ($LASTEXITCODE -ne 0) { throw "Migration failed (see the output above)." }
+Invoke-WithServiceEnv "processing-service" {
+    Assert-DatabaseEndpoint
+    & java -jar $jar --spring.profiles.active=migrate
+    if ($LASTEXITCODE -ne 0) { throw "Migration failed (see the output above)." }
+}
 Write-Ok "Identity and chat schemas are up to date"
