@@ -114,6 +114,14 @@ public class RegistrationService {
         }
     }
 
+    /** Check a public handle after email verification. Registration still enforces uniqueness. */
+    public boolean usernameAvailable(String rawUsername, UUID emailChallengeId) {
+        challenges.findById(emailChallengeId)
+                .filter(c -> c.getPurpose() == OtpPurpose.REGISTER_EMAIL && c.isRedeemable(clock.instant(), PROOF_TTL))
+                .orElseThrow(RegistrationService::emailNotVerified);
+        return !users.existsByUsername(normalizer.username(rawUsername));
+    }
+
     public AuthResult register(RegisterRequest request) {
         String username = normalizer.username(request.username());
         String email = normalizer.email(request.email());

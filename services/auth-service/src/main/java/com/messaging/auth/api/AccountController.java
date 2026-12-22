@@ -4,6 +4,7 @@ import com.messaging.auth.account.AccountService;
 import com.messaging.auth.api.dto.AuthDtos.AddEmailRequest;
 import com.messaging.auth.api.dto.AuthDtos.AddPhoneRequest;
 import com.messaging.auth.api.dto.AuthDtos.ChallengeResponse;
+import com.messaging.auth.api.dto.AuthDtos.ProfileRequest;
 import com.messaging.auth.api.dto.AuthDtos.VerifyIdentityRequest;
 import com.messaging.auth.identity.IdentityType;
 import com.messaging.auth.identity.UserIdentity;
@@ -51,6 +52,18 @@ class AccountController {
         return new MeResponse(me.user().getId(), me.user().getUsername(), me.user().getDisplayName(),
                 me.user().getAvatarUrl(), valueOf(me.identities(), IdentityType.EMAIL),
                 valueOf(me.identities(), IdentityType.PHONE));
+    }
+
+    @PostMapping("/profile")
+    ResponseEntity<Void> updateProfile(CurrentUser user, @Valid @RequestBody ProfileRequest body) {
+        accounts.updateProfile(user.userId(), body.displayName(), body.username());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/identities/phone")
+    ResponseEntity<Void> removePhone(CurrentUser user) {
+        accounts.removePhone(user.userId());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/identities/email")

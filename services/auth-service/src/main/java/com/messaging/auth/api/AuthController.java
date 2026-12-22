@@ -8,6 +8,7 @@ import com.messaging.auth.api.dto.AuthDtos.LoginRequest;
 import com.messaging.auth.api.dto.AuthDtos.RegisterRequest;
 import com.messaging.auth.api.dto.AuthDtos.RegisterVerificationRequest;
 import com.messaging.auth.api.dto.AuthDtos.ResetPasswordRequest;
+import com.messaging.auth.api.dto.AuthDtos.UsernameCheck;
 import com.messaging.auth.login.LoginService;
 import com.messaging.auth.password.PasswordResetService;
 import com.messaging.auth.registration.RegistrationService;
@@ -57,6 +58,11 @@ class AuthController {
                                              @Valid @RequestBody ConfirmCodeRequest body) {
         registration.confirm(challengeId, body.code());
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/register/username")
+    boolean usernameAvailable(@Valid @RequestBody UsernameCheck body) {
+        return registration.usernameAvailable(body.username(), body.emailChallengeId());
     }
 
     @PostMapping("/register")

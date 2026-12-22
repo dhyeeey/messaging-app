@@ -66,6 +66,30 @@ public class AccountService {
         return new Me(user, identities.findByUserId(userId));
     }
 
+    @Transactional
+    public void updateProfile(UUID userId, String displayName, String username) {
+        User user = users.findForUpdate(userId).orElseThrow(AccountService::notFound);
+        user.setUsername(normalizer.username(username));
+        user.setDisplayName(displayName.strip());
+        user.setUpdatedAt(clock.instant());
+        try {
+            users.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "This username is already taken.");
+        }
+    }
+
+    @Transactional
+    public void removePhone(UUID userId) {
+        users.findForUpdate(userId).orElseThrow(AccountService::notFound);
+        List<UserIdentity> contacts = identities.findByUserId(userId);
+        if (contacts.stream().noneMatch(identity -> identity.getType() == IdentityType.EMAIL)) {
+            throw new ApiException(HttpStatus.CONFLICT, "EMAIL_REQUIRED", "Verify an email before removing your phone.");
+        }
+        contacts.stream().filter(identity -> identity.getType() == IdentityType.PHONE).forEach(identities::delete);
+        challenges.deleteByUserIdAndPurpose(userId, OtpPurpose.VERIFY_PHONE);
+    }
+
     public ChallengeResponse startEmailVerification(UUID userId, String rawEmail) {
         return startVerification(userId, IdentityType.EMAIL, normalizer.email(rawEmail));
     }
@@ -78,6 +102,7 @@ public class AccountService {
     /** Adds or replaces the user's email or phone once the code sent to it is confirmed. */
     public void verifyIdentity(UUID userId, UUID challengeId, String code) {
         Boolean verified = tx.execute(status -> {
+            users.findForUpdate(userId).orElseThrow(AccountService::notFound);
             OtpChallenge challenge = challenges.findForUpdate(challengeId).orElse(null);
             if (challenge == null || !userId.equals(challenge.getUserId())
                     || (challenge.getPurpose() != OtpPurpose.VERIFY_EMAIL
@@ -99,6 +124,8 @@ public class AccountService {
             } catch (DataIntegrityViolationException e) {
                 throw taken(type);
             }
+            // A previously issued code must not replace the newly verified contact.
+            challenges.deleteByUserIdAndPurpose(userId, challenge.getPurpose());
             return true;
         });
         if (!Boolean.TRUE.equals(verified)) {

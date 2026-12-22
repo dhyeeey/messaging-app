@@ -164,3 +164,31 @@ body > div {
   background: color-mix(in srgb, var(--wa-muted) 35%, transparent);
   border-radius: 3px;
 }
+
+/* Ensure small action text and form controls stay legible on either panel color. */
+.auth-layout,
+.account-card {
+  --wa-primary: #00715e;
+  --wa-primary-strong: #005a4b;
+  --wa-line: #cedbd7;
+  --wa-muted: #52665f;
+}
+
+.dark .auth-layout,
+.dark .account-card {
+  --wa-primary: #45dbb4;
+  --wa-primary-strong: #64e7c6;
+  --wa-line: #354951;
+  --wa-muted: #a5b6bb;
+}
+
+.auth-layout input,
+.account-card input {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.auth-layout button:enabled,
+.account-card button:enabled {
+  cursor: pointer;
+}

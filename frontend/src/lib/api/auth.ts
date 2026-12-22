@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { currentDevice } from "@/lib/device";
 import { api } from "./client";
 import {
@@ -40,6 +41,16 @@ export const authApi = {
 
   confirmRegisterCode: (challengeId: string, code: string) =>
     api(`/auth/register/verifications/${challengeId}/confirm`, { method: "POST", auth: false, body: { code } }),
+
+  usernameAvailable: (username: string, emailChallengeId: string) =>
+    api("/auth/register/username", {
+      method: "POST", auth: false, body: { username, emailChallengeId }, schema: z.boolean(),
+    }),
+
+  updateProfile: (displayName: string, username: string) =>
+    api("/auth/profile", { method: "POST", body: { displayName, username } }),
+
+  removePhone: () => api("/auth/identities/phone", { method: "DELETE" }),
 
   register: (input: RegisterInput) =>
     api("/auth/register", {

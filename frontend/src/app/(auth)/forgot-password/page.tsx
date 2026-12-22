@@ -1,26 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
-import { CodeStep } from "@/components/code-step";
-import { Alert, Button, Card, Field, Input, PasswordInput, Spinner } from "@/components/ui";
+import { useState } from "react";
+import { ResetPassword } from "@/components/auth/reset-password";
+import { Continue, StepTitle } from "@/components/auth/steps";
+import { Alert, Card, Field, Input } from "@/components/ui";
 import { authApi } from "@/lib/api/auth";
+import type { ChallengeResponse } from "@/lib/api/types";
 import { errorMessage } from "@/lib/api/client";
 
 export default function ForgotPasswordPage() {
   const [identifier, setIdentifier] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [challengeId, setChallengeId] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<ChallengeResponse | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
 
-  async function start(event: FormEvent) {
-    event.preventDefault();
+  async function start() {
     setBusy(true);
-    setError(null);
+    setError("");
     try {
-      setChallengeId((await authApi.forgotPassword(identifier.trim())).challengeId);
+      setChallenge(await authApi.forgotPassword(identifier.trim()));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -28,56 +28,22 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  if (done) {
-    return (
-      <Card>
-        <Alert kind="info">Your password was changed and all devices were logged out.</Alert>
-        <Link className="mt-4 inline-block text-sm text-primary hover:underline" href="/login">
-          Log in
-        </Link>
-      </Card>
-    );
-  }
-
   return (
     <Card>
-      <h2 className="mb-4 text-lg font-semibold">Reset your password</h2>
-      {challengeId ? (
-        <CodeStep
-          sentTo="your email"
-          submitLabel="Set new password"
-          onBack={() => setChallengeId(null)}
-          extraFields={
-            <Field label="New password" hint="At least 8 characters">
-              <PasswordInput
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={128}
-                required
-              />
+      {done ? <Alert kind="info">Password updated. Sign in again on each device.</Alert>
+        : challenge ? <ResetPassword initial={challenge} identifier={identifier.trim()}
+          onBack={() => setChallenge(null)} onDone={() => setDone(true)} />
+        : (
+          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void start(); }}>
+            <StepTitle title="Reset your password">We’ll send a code to the email on your account.</StepTitle>
+            <Field label="Username or email">
+              <Input autoComplete="username" value={identifier} disabled={busy} onChange={(e) => setIdentifier(e.target.value)} required />
             </Field>
-          }
-          onSubmit={async (code) => {
-            await authApi.resetPassword(challengeId, code, newPassword);
-            setDone(true);
-          }}
-        />
-      ) : (
-        <form className="space-y-4" onSubmit={start}>
-          <Field label="Username or email">
-            <Input value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
-          </Field>
-          {error && <Alert>{error}</Alert>}
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy && <Spinner />} Send code
-          </Button>
-        </form>
-      )}
-      <Link className="mt-4 inline-block text-sm text-muted hover:underline" href="/login">
-        Back to log in
-      </Link>
+            {error && <Alert>{error}</Alert>}
+            <Continue busy={busy}>Send code</Continue>
+          </form>
+        )}
+      <Link className="mt-4 inline-block text-sm text-muted hover:underline" href="/login">Back to log in</Link>
     </Card>
   );
 }

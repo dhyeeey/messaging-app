@@ -97,6 +97,7 @@ final class BackendStack implements AutoCloseable {
     private GenericContainer<?> authService(String alias, Transferable privateKey, Transferable publicKey) {
         return databaseApp(alias, "auth-service", 8081)
                 .withEnv("AUTH_COOKIE_SECURE", "false")
+                .withEnv("AUTH_SMS_DELIVERY", "mailpit")
                 .withEnv("AUTH_EMAIL_DELIVERY", "smtp").withEnv("MAIL_HOST", "mailpit")
                 .withEnv("OTP_HMAC_SECRET", otpKey)
                 .withEnv("JWT_PRIVATE_KEY_PATH", "/private.pem").withEnv("JWT_PUBLIC_KEY_PATH", "/public.pem")
