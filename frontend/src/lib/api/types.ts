@@ -69,7 +69,7 @@ export const MessageSchema = z.object({
 });
 export type Message = z.infer<typeof MessageSchema>;
 
-/** Newest visible message, trimmed for the chat list (D52). */
+/** Newest visible message, trimmed for the chat list. */
 export const LastMessagePreviewSchema = z.object({
   id: z.string(),
   seq: z.number(),

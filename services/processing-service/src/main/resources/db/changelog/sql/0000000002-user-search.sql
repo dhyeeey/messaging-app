@@ -1,7 +1,7 @@
 --liquibase formatted sql
 
 --changeset messaging:identity-0002-pg-trgm
---comment: Trigram matching for people search (D56). pg_trgm is a trusted extension: the database owner may create it.
+--comment: Trigram matching for people search. pg_trgm is a trusted extension: the database owner may create it.
 CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA identity;
 --rollback DROP EXTENSION IF EXISTS pg_trgm;
 

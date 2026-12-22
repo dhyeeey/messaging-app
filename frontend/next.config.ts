@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Same-origin API access (D50): the browser only calls this origin; Next proxies to processing-service.
+// Same-origin API access: the browser only calls this origin; Next proxies to processing-service.
 // In Kubernetes the ingress does the same path routing.
 const processingUrl = process.env.PROCESSING_URL ?? "http://localhost:8081";
 const appDir = path.dirname(fileURLToPath(import.meta.url));

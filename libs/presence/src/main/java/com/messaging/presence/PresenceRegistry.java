@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * Which gateway pod holds each open connection of a user. Entries are leases: the gateway registers a
  * connection, renews it with {@link #heartbeat} well within the TTL, and deregisters it on close. A crashed
- * pod's entries simply expire. See docs/architecture/06-presence-and-routing.md.
+ * pod's entries simply expire.
  */
 public interface PresenceRegistry {
 
@@ -23,7 +23,7 @@ public interface PresenceRegistry {
     List<PresenceEntry> lookup(UUID userId);
 
     /**
-     * Live connections of many users in one pipelined round trip (group fan-out, D25). Users without a live
+     * Live connections of many users in one pipelined round trip (group fan-out). Users without a live
      * connection map to an empty list.
      */
     Map<UUID, List<PresenceEntry>> lookupAll(Collection<UUID> userIds);

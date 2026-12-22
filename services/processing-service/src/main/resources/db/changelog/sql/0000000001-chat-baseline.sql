@@ -1,7 +1,7 @@
 --liquibase formatted sql
 
 --changeset messaging:chat-0001-conversations
---comment: last_seq = gapless message positions; last_event_seq = every change, drives sync (D18).
+--comment: last_seq = gapless message positions; last_event_seq = every change, drives sync.
 CREATE TABLE chat.conversations (
     id               uuid         PRIMARY KEY,
     type             varchar(16)  NOT NULL,
@@ -23,7 +23,7 @@ CREATE UNIQUE INDEX conversations_direct_key_uk ON chat.conversations (direct_ke
 --rollback DROP TABLE chat.conversations;
 
 --changeset messaging:chat-0001-conversation-members
---comment: A member sees messages with seq > joined_seq and, after leaving, seq <= left_seq (D32).
+--comment: A member sees messages with seq > joined_seq and, after leaving, seq <= left_seq.
 CREATE TABLE chat.conversation_members (
     conversation_id     uuid         NOT NULL REFERENCES chat.conversations (id) ON DELETE CASCADE,
     user_id             uuid         NOT NULL,
@@ -45,7 +45,7 @@ CREATE INDEX conversation_members_user_updated_idx ON chat.conversation_members 
 --rollback DROP TABLE chat.conversation_members;
 
 --changeset messaging:chat-0001-messages
---comment: PK includes conversation_id so hash partitioning later needs no PK change (D31). body is opaque (E2EE-ready).
+--comment: PK includes conversation_id so hash partitioning later needs no PK change. body is opaque (E2EE-ready).
 CREATE TABLE chat.messages (
     conversation_id                 uuid         NOT NULL REFERENCES chat.conversations (id) ON DELETE CASCADE,
     id                              uuid         NOT NULL,
@@ -87,7 +87,7 @@ CREATE TABLE chat.message_reactions (
 --rollback DROP TABLE chat.message_reactions;
 
 --changeset messaging:chat-0001-uploads
---comment: Media uploads issued by chat-api (D39). Bytes live in object storage; this row tracks ownership and state.
+--comment: Media uploads issued by chat-api. Bytes live in object storage; this row tracks ownership and state.
 CREATE TABLE chat.uploads (
     id            uuid          PRIMARY KEY,
     owner_id      uuid          NOT NULL,

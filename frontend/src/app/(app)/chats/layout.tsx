@@ -7,7 +7,7 @@ import { ConversationList } from "@/components/conversation-list";
 
 export default function ChatsLayout({ children }: { children: ReactNode }) {
   const params = useParams<{ conversationId?: string; userId?: string }>();
-  // Real chat or draft-before-first-message (D57).
+  // Real chat or draft-before-first-message.
   const open = Boolean(params.conversationId || params.userId);
   return (
     <ChatSplit list={<ConversationList />} chatOpen={open}>

@@ -8,7 +8,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnection;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Publishes with {@code SPUBLISH gw:<gatewayId>} (sharded Pub/Sub, D28): in a cluster the message only
+ * Publishes with {@code SPUBLISH gw:<gatewayId>} (sharded Pub/Sub): in a cluster the message only
  * reaches the shard owning the channel instead of every node. Spring Data Redis has no sharded Pub/Sub API,
  * so the command is sent raw; the subscriber side (ws-gateway) uses Lettuce's {@code ssubscribe} directly.
  */

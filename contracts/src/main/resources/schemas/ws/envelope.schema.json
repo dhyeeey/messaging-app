@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:messaging:schemas:ws:envelope:v1",
   "title": "WebSocket frame envelope",
-  "description": "Every WebSocket frame in both directions. See docs/architecture/09-websocket-protocol.md.",
+  "description": "Every WebSocket frame in both directions.",
   "type": "object",
   "required": ["v", "t", "id", "ts", "d"],
   "additionalProperties": false,

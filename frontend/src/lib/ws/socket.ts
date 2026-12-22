@@ -17,7 +17,7 @@ const CONFIGURED_WS_URL = process.env.NEXT_PUBLIC_WS_URL;
 
 /**
  * Local dev talks to ws-gateway on :8083. Next does not proxy WebSockets, so same-origin `/ws` on
- * :3000 never connects. Behind ingress (not localhost), same-origin `/ws` is correct (D50).
+ * :3000 never connects. Behind ingress (not localhost), same-origin `/ws` is correct.
  */
 function websocketUrl(): string {
     if (CONFIGURED_WS_URL) {
@@ -42,7 +42,7 @@ const CLOSE_SESSION_REVOKED = 4401;
 const CLOSE_SERVICE_RESTART = 1012;
 
 /**
- * One WebSocket per tab. Connects with a one-time ticket (D35, D48), pings every 25 s, and reconnects with
+ * One WebSocket per tab. Connects with a one-time ticket, pings every 25 s, and reconnects with
  * exponential backoff and full jitter. Close 4401 means the session was revoked: no reconnect.
  */
 export class ChatSocket {

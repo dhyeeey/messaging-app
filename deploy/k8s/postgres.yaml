@@ -1,5 +1,5 @@
 # CloudNativePG: 1 primary + 1 replica. Writes stay on the primary; the replica is failover + future
-# history reads (D30). Look up the current PostgreSQL 18 image tag before applying.
+# history reads. Look up the current PostgreSQL 18 image tag before applying.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

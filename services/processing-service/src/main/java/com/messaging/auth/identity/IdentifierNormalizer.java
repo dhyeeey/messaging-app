@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * Normalizes user input before it is stored or looked up (D42): usernames and emails to lowercase,
+ * Normalizes user input before it is stored or looked up: usernames and emails to lowercase,
  * phones to E.164.
  */
 @Component
@@ -61,7 +61,7 @@ public class IdentifierNormalizer {
         }
     }
 
-    /** Reads the single login / password-reset field: an email if it contains {@code @}, else a username (D62). */
+    /** Reads the single login / password-reset field: an email if it contains {@code @}, else a username. */
     public Identifier usernameOrEmail(String raw) {
         String value = raw == null ? "" : raw.strip();
         if (value.contains("@")) {

@@ -63,7 +63,6 @@ bun-debug.log*
 .secrets/
 .env
 .env.*
-!.env.dev
 !.env.example
 *.pem
 *.key

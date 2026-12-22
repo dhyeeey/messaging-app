@@ -24,12 +24,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Receives deliveries for this pod on the sharded channel {@code gw:<gatewayId>} (D28) and queues each frame,
+ * Receives deliveries for this pod on the sharded channel {@code gw:<gatewayId>} and queues each frame,
  * unchanged, on the listed local connections. Unknown connection ids (socket already gone) are ignored; the
  * client catches up with REST sync. Uses its own Lettuce pub/sub connection, because Spring Data Redis has no
  * sharded Pub/Sub API.
  *
- * <p>Self-healing (D49): an unexpected {@code SUNSUBSCRIBE} (e.g. the slot moved during cluster resharding) is
+ * <p>Self-healing: an unexpected {@code SUNSUBSCRIBE} (e.g. the slot moved during cluster resharding) is
  * answered with a new {@code SSUBSCRIBE}, and after a reconnect the channel is subscribed again (harmless if
  * Lettuce already did) and every local socket gets a {@code resync} frame, because deliveries published while
  * disconnected are lost. Listener callbacks run on the Lettuce event loop and never block.

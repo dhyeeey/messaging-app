@@ -94,7 +94,7 @@ export function applyReadCursor(queryClient: QueryClient, conversationId: string
 
 /**
  * Folds a live message into the list row. {@code reading} means this tab has the chat open and visible, so
- * the message is treated as already read (D36 for own sends).
+ * the message is treated as already read for the sender.
  */
 export function applyLiveMessage(
   queryClient: QueryClient,

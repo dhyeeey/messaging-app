@@ -1,4 +1,4 @@
-# Topics owned by the services (D40). Apps set SPRING_KAFKA_ADMIN_AUTO_CREATE=false in cluster.
+# Topics owned by the services. Apps set SPRING_KAFKA_ADMIN_AUTO_CREATE=false in cluster.
 # Each topic has 48 partitions. Two consumers per replica allow up to 24 active replicas per topic.
 apiVersion: kafka.strimzi.io/v1
 kind: KafkaTopic

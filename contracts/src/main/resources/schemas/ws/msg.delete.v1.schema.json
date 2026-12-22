@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:messaging:schemas:ws:msg.delete:v1",
   "title": "msg.delete (client -> server) payload",
-  "description": "d of a msg.delete frame. Soft-deletes the message for everyone (D61). DIRECT: any active member may delete any non-system message. GROUP/CHANNEL: only the sender may delete their own. Already-deleted messages are accepted and re-fan out msg.deleted.",
+  "description": "d of a msg.delete frame. Soft-deletes the message for everyone. DIRECT: any active member may delete any non-system message. GROUP/CHANNEL: only the sender may delete their own. Already-deleted messages are accepted and re-fan out msg.deleted.",
   "type": "object",
   "required": ["conversationId", "messageId"],
   "additionalProperties": false,

@@ -12,7 +12,7 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 /**
- * One open socket. Outbound frames go through a bounded queue drained by a single virtual thread (D48), so
+ * One open socket. Outbound frames go through a bounded queue drained by a single virtual thread, so
  * callers (Valkey event loop, Kafka callbacks, the inbound thread) never block on a slow client and frames
  * reach the client in the order they were queued. A full queue closes the socket as a slow consumer.
  */

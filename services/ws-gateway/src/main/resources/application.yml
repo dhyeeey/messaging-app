@@ -25,7 +25,7 @@ spring:
 
 messaging:
   gateway:
-    # gatewayId = pod name in Kubernetes (D28); also the per-pod consumer group suffix for auth.session.revoked (D27).
+    # gatewayId = pod name in Kubernetes; also the per-pod consumer group suffix for auth.session.revoked.
     id: ${GATEWAY_ID:${HOSTNAME:local-gateway}}
     allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:3000}
     max-frame-bytes: 131072

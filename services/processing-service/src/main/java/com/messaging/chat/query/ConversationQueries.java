@@ -118,7 +118,7 @@ public class ConversationQueries {
 
     /**
      * Memberships (including ones the user has left) whose conversation or membership changed after
-     * {@code since} (D19). Pages are ordered by change time; continue with {@code nextSince}/{@code nextAfterId}
+     * {@code since}. Pages are ordered by change time; continue with {@code nextSince}/{@code nextAfterId}
      * while {@code hasMore}. The final page returns a {@code nextSince} slightly in the past, so a later call
      * may return a conversation again; clients apply results idempotently.
      */
@@ -160,7 +160,7 @@ public class ConversationQueries {
                 .as("peer_user_id");
         Field<Long> visibleSeq = DSL.when(a.m.LEFT_SEQ.isNotNull().and(a.c.LAST_SEQ.gt(a.m.LEFT_SEQ)), a.m.LEFT_SEQ)
                 .otherwise(a.c.LAST_SEQ);
-        // Newest non-deleted message the member may see (D61): soft-deletes must not leave an empty preview.
+        // Newest non-deleted message the member may see: soft-deletes must not leave an empty preview.
         Field<Long> previewSeq = dsl.select(DSL.max(MESSAGES.SEQ))
                 .from(MESSAGES)
                 .where(MESSAGES.CONVERSATION_ID.eq(a.c.ID)

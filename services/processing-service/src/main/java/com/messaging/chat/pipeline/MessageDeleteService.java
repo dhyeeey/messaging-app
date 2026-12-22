@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Soft-deletes a message for everyone (D26, D61). The row stays as a tombstone ({@code deleted_at}) so
+ * Soft-deletes a message for everyone. The row stays as a tombstone ({@code deleted_at}) so
  * {@code seq} stays gapless and {@code /changes} can propagate the removal; history pages omit it.
  */
 @Service

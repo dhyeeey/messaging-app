@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * A stored message and the active members to deliver it to.
  *
- * @param duplicate the message already existed (retried send); it is acked and delivered again (D24)
+ * @param duplicate the message already existed (retried send); it is acked and delivered again
  */
 record SendResult(Message message, List<UUID> memberIds, boolean duplicate) {
 }

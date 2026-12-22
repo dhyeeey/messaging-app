@@ -29,7 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Group membership changes. Each one locks the conversation row, so concurrent changes to the same group
  * are applied one at a time, and writes a SYSTEM message in the same transaction. Visibility bounds follow
- * D32: an added member sees from the "added" message on; a removed or leaving member sees up to and
+ * An added member sees from the "added" message on; a removed or leaving member sees up to and
  * including the message that records it.
  */
 @Service

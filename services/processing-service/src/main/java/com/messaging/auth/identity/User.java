@@ -21,7 +21,7 @@ public class User extends BaseEntity<UUID> {
     @Id
     private UUID id;
 
-    /** Lowercase handle (D42), chosen at sign-up. */
+    /** Lowercase handle, chosen at sign-up. */
     @Column(nullable = false, length = 32)
     @Setter
     private String username;

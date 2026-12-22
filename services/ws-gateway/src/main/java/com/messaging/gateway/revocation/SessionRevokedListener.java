@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Closes sockets of revoked sessions (logout, device revoke, password reset...). Every pod uses its own consumer
- * group (D27) so each one sees every revocation, and starts at the latest offset: sockets opened before this pod
+ * group so each one sees every revocation, and starts at the latest offset: sockets opened before this pod
  * started do not exist here, and new sockets are checked against the denylist at handshake.
  */
 @Component

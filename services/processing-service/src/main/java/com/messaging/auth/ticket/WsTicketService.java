@@ -11,7 +11,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * One-time WebSocket tickets (D35). Stored as {@code ws:ticket:{ticket}} =
+ * One-time WebSocket tickets. Stored as {@code ws:ticket:{ticket}} =
  * {@code userId|sessionId|deviceId} with a short TTL; ws-gateway consumes it with {@code GETDEL}.
  */
 @Service

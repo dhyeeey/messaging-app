@@ -16,8 +16,8 @@ export interface PendingMessage {
 }
 
 /**
- * The contiguous run of one conversation's messages the client holds: a sliding window over its history
- * (D54). Scrolling loads a page on one side and drops messages on the other, so the window stays bounded.
+ * The contiguous run of one conversation's messages the client holds: a sliding window over its history.
+ * Scrolling loads a page on one side and drops messages on the other, so the window stays bounded.
  * While {@code hasMoreAfter} is set the window is detached from the newest message and live messages are
  * not appended; they are read again when the window moves back down.
  */
@@ -61,7 +61,7 @@ interface ChatState {
   pending: Record<string, PendingMessage>;
   /** conversationId -> userId -> cursors learned from receipt.update in this session. */
   cursors: Record<string, Record<string, MemberCursors>>;
-  /** This tab's lastReadSeq per conversation; survives a stale list refetch (D47). */
+  /** This tab's lastReadSeq per conversation; survives a stale list refetch. */
   localReadSeq: Record<string, number>;
   activeConversationId: string | null;
   socketState: SocketState;
@@ -88,7 +88,7 @@ interface ChatState {
   applyCursors: (conversationId: string, userId: string, cursors: MemberCursors) => void;
   /**
    * This tab's read cursor, kept even when the conversation list refetch still has a stale lastReadSeq.
-   * The sending connection never sees its own receipt.update (D47), so badges cannot wait on that frame.
+   * The sending connection never sees its own receipt.update, so badges cannot wait on that frame.
    */
   markLocalRead: (conversationId: string, seq: number) => void;
   setActiveConversation: (conversationId: string | null) => void;

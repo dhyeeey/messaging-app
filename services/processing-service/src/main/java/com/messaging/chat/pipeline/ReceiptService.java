@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Applies {@code receipt.delivered} / {@code receipt.read}: cursors on {@code conversation_members} only move
- * forward (atomic conditional UPDATE, D9) and never past what the member can see. Receipts of one
+ * forward (atomic conditional UPDATE) and never past what the member can see. Receipts of one
  * conversation share a partition, so they are applied one at a time.
  */
 @Service

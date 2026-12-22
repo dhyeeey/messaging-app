@@ -17,7 +17,7 @@
     <description>Identity, conversations, messaging, sync and Kafka processing.</description>
 
     <properties>
-        <!-- Local Postgres from compose (.env.dev). Override with -Djooq.jdbc.user=… if needed. -->
+        <!-- Local Postgres from compose (.env.example). Override with -Djooq.jdbc.user=… if needed. -->
         <jooq.jdbc.url>jdbc:postgresql://localhost:54321/messaging</jooq.jdbc.url>
         <jooq.jdbc.user>root</jooq.jdbc.user>
         <jooq.jdbc.password>root</jooq.jdbc.password>

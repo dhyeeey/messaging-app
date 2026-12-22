@@ -7,7 +7,7 @@ import { useChatStore, type MessageWindow, type WindowBounds } from "@/lib/store
 
 /** Messages per history request. */
 const PAGE_SIZE = 50;
-/** Most messages kept in the DOM; loading a page on one side drops messages on the other (D54). */
+/** Most messages kept in the DOM; loading a page on one side drops messages on the other. */
 const WINDOW_MAX = 150;
 /** Messages kept around the visible ones when trimming, so nothing on screen is ever removed. */
 const VISIBLE_MARGIN = 10;
@@ -81,7 +81,7 @@ function flash(node: HTMLElement): void {
 }
 
 /**
- * WhatsApp-style bidirectional sliding window over a conversation's history (D54). Only a bounded run of
+ * WhatsApp-style bidirectional sliding window over a conversation's history. Only a bounded run of
  * messages is rendered: reaching an edge loads the next page in that direction and drops messages on the
  * far side, keeping the first visible message fixed on screen. Jumping (to the newest message, a quoted
  * message or the first unread one) replaces the window instead of loading everything in between.

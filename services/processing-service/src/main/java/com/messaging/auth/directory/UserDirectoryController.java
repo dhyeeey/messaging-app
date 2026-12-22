@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Public profile lookup for any logged-in user (D33): id, username, display name, avatar. Never exposes
- * emails or phones. People search (D56) matches usernames and display names only.
+ * Public profile lookup for any logged-in user: id, username, display name, avatar. Never exposes
+ * emails or phones. People search matches usernames and display names only.
  */
 @RestController
 @RequestMapping("/users")

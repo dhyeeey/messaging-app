@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * @param maxGroupSize            members per group including the owner (D25)
+ * @param maxGroupSize            members per group including the owner
  * @param historyPageMax          upper bound for {@code limit} on history and change pages
  * @param syncPageMax             upper bound for {@code limit} on {@code /sync}
  * @param membershipCacheTtl      safety-net expiry of {@code conv:members:{id}} sets

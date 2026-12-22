@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Writes SYSTEM messages for group and membership changes. They take a {@code seq} like user messages,
- * so members who were offline see the change in history and sync (D19).
+ * so members who were offline see the change in history and sync.
  */
 @Component
 public class SystemMessages {

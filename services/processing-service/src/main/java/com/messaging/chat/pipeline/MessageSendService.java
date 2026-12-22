@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Stores a {@code msg.send} exactly once (docs/architecture/05-message-flow.md step 3). Runs on the Kafka
+ * Stores a {@code msg.send} exactly once. Runs on the Kafka
  * partition thread; the offset is committed only after this transaction commits.
  */
 @Service
@@ -54,7 +54,7 @@ class MessageSendService {
         validateShape(command);
         UUID conversationId = command.conversationId();
 
-        // Before any counter changes, so a retried send never takes a second seq (D24).
+        // Before any counter changes, so a retried send never takes a second seq.
         Optional<Message> existing = messages.findByConversationIdAndSenderIdAndClientMsgId(
                 conversationId, senderId, command.clientMsgId());
         if (existing.isPresent()) {
@@ -88,7 +88,7 @@ class MessageSendService {
                 .build();
         message.touch(allocation.eventSeq());
         messages.save(message);
-        // The sender has read everything up to their own message (D36).
+        // The sender has read everything up to their own message.
         conversationSql.advanceRead(conversationId, senderId, allocation.seq(), now);
 
         return new SendResult(message, members.findActiveUserIds(conversationId), false);

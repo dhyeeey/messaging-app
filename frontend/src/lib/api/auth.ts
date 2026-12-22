@@ -11,7 +11,7 @@ import {
 
 export type IdentityType = "EMAIL" | "PHONE";
 
-/** Challenge ids are confirmed sign-up codes for the same email / phone (D62). */
+/** Challenge ids are confirmed sign-up codes for the same email / phone. */
 export interface RegisterInput {
   displayName: string;
   username: string;

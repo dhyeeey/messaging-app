@@ -6,7 +6,7 @@ import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The newest message the member may see, trimmed for the conversation list (D52).
+ * The newest message the member may see, trimmed for the conversation list.
  *
  * @param text    the start of a TEXT body (at most 160 characters); null for other types and for deleted
  *                messages
