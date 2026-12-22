@@ -13,23 +13,10 @@ export interface ChatSocketHandlers {
   onSessionRevoked: () => void;
 }
 
-const CONFIGURED_WS_URL = process.env.NEXT_PUBLIC_WS_URL;
-
-/**
- * Local dev talks to ws-gateway on :8083. Next does not proxy WebSockets, so same-origin `/ws` on
- * :3000 never connects. Behind ingress (not localhost), same-origin `/ws` is correct.
- */
+// A direct gateway URL is optional when ingress serves /ws on the current origin.
 function websocketUrl(): string {
-    if (CONFIGURED_WS_URL) {
-        return CONFIGURED_WS_URL;
-    }
-    if (typeof window === "undefined") {
-        return "ws://localhost:8083/ws";
-    }
-    const host = window.location.hostname;
-    if (host === "localhost" || host === "127.0.0.1") {
-        return "ws://localhost:8083/ws";
-    }
+    const configured = process.env.NEXT_PUBLIC_WS_URL?.trim();
+    if (configured) return configured;
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${protocol}//${window.location.host}/ws`;
 }

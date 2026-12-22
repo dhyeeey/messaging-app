@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 // Same-origin API access: the browser only calls this origin; Next proxies to processing-service.
 // In Kubernetes the ingress does the same path routing.
-const processingUrl = process.env.PROCESSING_URL ?? "http://localhost:8081";
+const processingUrl = process.env.PROCESSING_URL?.trim().replace(/\/$/, "");
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     useTypeScriptCli: true,
   },
   async rewrites() {
+    if (!processingUrl) return [];
     return [
       { source: "/auth/:path*", destination: `${processingUrl}/auth/:path*` },
       { source: "/users/:path*", destination: `${processingUrl}/users/:path*` },
