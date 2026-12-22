@@ -15,6 +15,7 @@ param(
 )
 
 . "$PSScriptRoot\_common.ps1"
+Assert-ComposeEnvFile
 Assert-Command "docker" "Install Docker Desktop and make sure it is running."
 
 switch ($Action) {

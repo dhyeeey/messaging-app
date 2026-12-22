@@ -7,9 +7,6 @@ $RepoRoot   = Split-Path -Parent $PSScriptRoot
 $LogDir     = Join-Path $RepoRoot "logs"
 $SecretsDir = Join-Path $RepoRoot ".secrets"
 $ComposeEnvFile = Join-Path $RepoRoot "deploy/docker-compose/.env"
-if (-not (Test-Path -LiteralPath $ComposeEnvFile -PathType Leaf)) {
-    $ComposeEnvFile = Join-Path $RepoRoot "deploy/docker-compose/.env.example"
-}
 $ComposeArgs = @(
     "compose",
     "-f", (Join-Path $RepoRoot "deploy/docker-compose/compose.yml"),
@@ -114,9 +111,15 @@ function Set-DefaultEnv([string]$Name, [string]$Value) {
     }
 }
 
-# Service settings use the first available value in this order.
-# Shell environment, scripts\.env.local, selected Compose env file, built-in defaults.
+function Assert-ComposeEnvFile {
+    if (-not (Test-Path -LiteralPath $ComposeEnvFile -PathType Leaf)) {
+        throw "Missing deploy/docker-compose/.env. Copy deploy/docker-compose/.env.example to that path and fill in the settings."
+    }
+}
+
+# Shell variables take precedence over scripts\.env.local, deploy/docker-compose/.env and built-in defaults.
 function Import-DevEnv {
+    Assert-ComposeEnvFile
     $overrides = Read-EnvFile (Join-Path $PSScriptRoot ".env.local")
     foreach ($key in $overrides.Keys) { Set-DefaultEnv $key $overrides[$key] }
 
