@@ -139,8 +139,8 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
         </button>
         {skip && <button type="button" className="cursor-pointer font-medium text-primary" disabled={busy} onClick={skip}>Skip for now</button>}
       </div>
-      {process.env.NODE_ENV === "development" && (
-        <a className="block text-xs text-muted underline" href="http://localhost:8025" target="_blank" rel="noreferrer">
+      {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_MAILPIT_URL && (
+        <a className="block text-xs text-muted underline" href={process.env.NEXT_PUBLIC_MAILPIT_URL} target="_blank" rel="noreferrer">
           Open Mailpit inbox
         </a>
       )}

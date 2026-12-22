@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 
 // Same-origin API access: the browser only calls this origin; Next proxies to the services.
 // In Kubernetes the ingress does the same path routing.
-const authUrl = process.env.AUTH_URL ?? "http://localhost:8081";
-const chatApiUrl = process.env.CHAT_API_URL ?? "http://localhost:8082";
+const authUrl = process.env.AUTH_URL?.trim().replace(/\/$/, "");
+const chatApiUrl = process.env.CHAT_API_URL?.trim().replace(/\/$/, "");
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
     useTypeScriptCli: true,
   },
   async rewrites() {
+    if (!authUrl && !chatApiUrl) return [];
+    if (!authUrl || !chatApiUrl) {
+      throw new Error("Set both AUTH_URL and CHAT_API_URL in .env.local or leave both unset for ingress.");
+    }
     return [
       { source: "/auth/:path*", destination: `${authUrl}/auth/:path*` },
       { source: "/users/:path*", destination: `${authUrl}/users/:path*` },
