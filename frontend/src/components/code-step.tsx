@@ -2,10 +2,10 @@
 
 import { CircleCheck } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Back, Continue, StepTitle } from "@/components/auth/steps";
 import { Alert, cn } from "@/components/ui";
-import { errorMessage } from "@/lib/api/client";
+import { ApiError, errorMessage } from "@/lib/api/client";
 import type { ChallengeResponse } from "@/lib/api/types";
 
 export function maskContact(value: string) {
@@ -14,7 +14,7 @@ export function maskContact(value: string) {
 }
 
 export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, confirm, onVerified,
-  skip, extraFields, submitLabel = "Verify", disabled = false }: {
+  skip, autoSubmit = true, submitLabel = "Verify" }: {
   initial: ChallengeResponse;
   title: string;
   sentTo: string;
@@ -24,9 +24,8 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
   confirm: (id: string, code: string) => Promise<void>;
   onVerified: (id: string) => void;
   skip?: () => void;
-  extraFields?: ReactNode;
+  autoSubmit?: boolean;
   submitLabel?: string;
-  disabled?: boolean;
 }) {
   const [challenge, setChallenge] = useState(initial);
   const [code, setCode] = useState("");
@@ -40,7 +39,10 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
   const reduced = useReducedMotion();
   const busy = status !== "idle";
   const cooldown = Math.ceil((resendAt - now) / 1000);
-  const expired = now >= Date.parse(challenge.expiresAt);
+  const [serverExpired, setServerExpired] = useState(false);
+  const deadline = Date.parse(challenge.expiresAt);
+  const remaining = Math.ceil((deadline - now) / 1000);
+  const expired = serverExpired || remaining <= 0;
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -48,7 +50,11 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
   }, []);
 
   async function verify(value: string) {
-    if (locked.current || value.length !== 6 || disabled || expired) return;
+    if (locked.current || value.length !== 6 || expired) return;
+    if (Date.now() >= deadline) {
+      setNow(Date.now());
+      return;
+    }
     locked.current = true;
     setStatus("verifying");
     setError("");
@@ -59,7 +65,8 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
       setStatus("idle");
       setCode("");
       setAttempt((n) => n + 1);
-      setError(errorMessage(e));
+      if (e instanceof ApiError && e.code === "CODE_EXPIRED") setServerExpired(true);
+      else setError(errorMessage(e));
       input.current?.focus();
       return;
     }
@@ -76,6 +83,7 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
     setError("");
     try {
       setChallenge(await resend());
+      setServerExpired(false);
       setResendAt(Date.now() + 30000);
       setNow(Date.now());
       setCode("");
@@ -89,12 +97,11 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
   }
 
   function enter(raw: string) {
-    if (locked.current) return;
+    if (locked.current || expired) return;
     const next = raw.replace(/\D/g, "").slice(0, 6);
     setError("");
     setCode(next);
-    // Password recovery also requires a new password and explicit submission.
-    if (!extraFields && next.length === 6) void verify(next);
+    if (autoSubmit && next.length === 6) void verify(next);
   }
 
   return (
@@ -105,7 +112,7 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
       </StepTitle>
       <div className="relative">
         <input ref={input} autoFocus autoComplete="one-time-code" inputMode="numeric" type="text"
-          aria-label="Verification code" aria-invalid={!!error} value={code} readOnly={busy}
+          aria-label="Verification code" aria-invalid={!!error || expired} value={code} readOnly={busy || expired}
           onChange={(e) => enter(e.target.value)}
           onPaste={(e) => { e.preventDefault(); enter(e.clipboardData.getData("text")); }}
           className="peer absolute inset-0 z-10 size-full cursor-text opacity-0" />
@@ -121,14 +128,18 @@ export function CodeStep({ initial, title, sentTo, backLabel, onBack, resend, co
           ))}
         </motion.div>
       </div>
-      {extraFields}
+      {!expired && status !== "verified" && (
+        <p role="timer" className="text-sm tabular-nums text-muted">
+          Code expires in {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
+        </p>
+      )}
       {error && <Alert>{error}</Alert>}
       {expired && !busy && <Alert>Code expired. Request a new code to continue.</Alert>}
       {status === "verified" ? (
         <motion.div role="status" initial={{ scale: reduced ? 1 : 0.92 }} animate={{ scale: 1 }}
           className="flex h-11 items-center justify-center gap-2 text-primary"><CircleCheck /> Verified</motion.div>
       ) : (
-        <Continue busy={status === "verifying"} disabled={busy || disabled || expired || code.length !== 6}>
+        <Continue busy={status === "verifying"} disabled={busy || expired || code.length !== 6}>
           {submitLabel}
         </Continue>
       )}

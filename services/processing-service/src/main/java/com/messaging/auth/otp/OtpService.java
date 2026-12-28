@@ -49,8 +49,14 @@ public class OtpService {
      */
     public boolean verify(OtpChallenge challenge, OtpPurpose expectedPurpose, String code) {
         Instant now = clock.instant();
-        if (challenge == null || challenge.getPurpose() != expectedPurpose
-                || !challenge.isUsable(now, config.maxAttempts())) {
+        if (challenge == null || challenge.getPurpose() != expectedPurpose) {
+            return false;
+        }
+        if (!now.isBefore(challenge.getExpiresAt())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CODE_EXPIRED",
+                    "Code expired. Request a new code to continue.");
+        }
+        if (!challenge.isUsable(now, config.maxAttempts())) {
             return false;
         }
         if (code == null || !hasher.matches(challenge.getId(), code, challenge.getCodeHash())) {

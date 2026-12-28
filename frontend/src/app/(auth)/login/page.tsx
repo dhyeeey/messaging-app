@@ -32,12 +32,12 @@ export default function LoginPage() {
       <h2 className="mb-4 text-lg font-semibold">Log in</h2>
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Username or email">
-          <Input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
+          <Input value={identifier} onChange={(e) => { setIdentifier(e.target.value); setError(null); }} disabled={busy} autoComplete="username" required />
         </Field>
         <Field label="Password">
           <PasswordInput
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => { setPassword(e.target.value); setError(null); }} disabled={busy}
             autoComplete="current-password"
             required
           />

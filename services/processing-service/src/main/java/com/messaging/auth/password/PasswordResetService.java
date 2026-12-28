@@ -2,7 +2,6 @@ package com.messaging.auth.password;
 
 import com.messaging.auth.api.dto.AuthDtos.ChallengeResponse;
 import com.messaging.auth.api.dto.AuthDtos.ResetPasswordRequest;
-import com.messaging.auth.config.AuthProperties;
 import com.messaging.auth.delivery.CodeSender;
 import com.messaging.auth.identity.Identifier;
 import com.messaging.auth.identity.IdentifierKind;
@@ -20,20 +19,12 @@ import com.messaging.auth.otp.OtpPurpose;
 import com.messaging.auth.otp.OtpService;
 import com.messaging.auth.session.RevocationReason;
 import com.messaging.auth.session.SessionService;
-import com.messaging.common.core.id.IdGenerator;
-import com.messaging.common.web.error.ApiException;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.Optional;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Forgot / reset password. The code always goes to the account's verified email. "Forgot" always
- * answers the same way, whether or not the account exists, so it cannot be used to discover accounts.
- * A successful reset logs out every device.
- */
+/** Sends reset codes to the verified account email. A successful reset logs out every device. */
 @Service
 public class PasswordResetService {
 
@@ -46,15 +37,12 @@ public class PasswordResetService {
     private final PasswordHasher passwordHasher;
     private final SessionService sessions;
     private final TransactionTemplate tx;
-    private final IdGenerator ids;
     private final Clock clock;
-    private final Duration codeTtl;
 
     public PasswordResetService(IdentifierNormalizer normalizer, UserRepository users,
                                 UserIdentityRepository identities, OtpChallengeRepository challenges,
                                 OtpService otpService, CodeSender codeSender, PasswordHasher passwordHasher,
-                                SessionService sessions, TransactionTemplate tx, IdGenerator ids, Clock clock,
-                                AuthProperties properties) {
+                                SessionService sessions, TransactionTemplate tx, Clock clock) {
         this.normalizer = normalizer;
         this.users = users;
         this.identities = identities;
@@ -64,23 +52,12 @@ public class PasswordResetService {
         this.passwordHasher = passwordHasher;
         this.sessions = sessions;
         this.tx = tx;
-        this.ids = ids;
         this.clock = clock;
-        this.codeTtl = properties.otp().ttl();
     }
 
     public ChallengeResponse forgot(String rawIdentifier) {
-        Identifier identifier;
-        try {
-            identifier = normalizer.usernameOrEmail(rawIdentifier);
-        } catch (ApiException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_IDENTIFIER", "Enter your username or email.");
-        }
-        Optional<Recipient> recipient = findRecipient(identifier);
-        if (recipient.isEmpty()) {
-            return decoy();
-        }
-        Recipient to = recipient.get();
+        Identifier identifier = normalizer.usernameOrEmail(rawIdentifier);
+        Recipient to = findRecipient(identifier).orElseThrow(identifier::accountNotFound);
         IssuedOtp otp = otpService.issue(OtpChannel.EMAIL, to.email(), OtpPurpose.PASSWORD_RESET, to.user().getId());
         codeSender.sendCode(OtpChannel.EMAIL, to.email(), OtpPurpose.PASSWORD_RESET, otp.code());
         return new ChallengeResponse(otp.challenge().getId(), otp.challenge().getExpiresAt());
@@ -118,10 +95,6 @@ public class PasswordResetService {
                         .findFirst()
                         .map(UserIdentity::getValueNormalized)
                         .map(email -> new Recipient(u, email)));
-    }
-
-    private ChallengeResponse decoy() {
-        return new ChallengeResponse(ids.newId(), clock.instant().plus(codeTtl));
     }
 
     private record Recipient(User user, String email) {
