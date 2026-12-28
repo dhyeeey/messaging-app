@@ -1,0 +1,78 @@
+fullnameOverride: chat-worker
+
+image:
+  repository: messaging/chat-worker
+  tag: dev
+
+service:
+  port: 8092
+
+replicaCount: 2
+
+autoscaling:
+  enabled: false
+
+keda:
+  enabled: true
+  minReplicaCount: 2
+  maxReplicaCount: 12
+  pollingInterval: 15
+  cooldownPeriod: 120
+  scaleDownStabilizationSeconds: 300
+  cpu:
+    enabled: true
+    value: "70"
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: messaging-kafka-kafka-bootstrap:9092
+        consumerGroup: chat-worker
+        topic: chat.messages.inbound
+        lagThreshold: "48"
+        offsetResetPolicy: earliest
+    - type: kafka
+      metadata:
+        bootstrapServers: messaging-kafka-kafka-bootstrap:9092
+        consumerGroup: chat-worker
+        topic: chat.receipts.inbound
+        lagThreshold: "48"
+        offsetResetPolicy: earliest
+
+env:
+  PORT: "8092"
+  MESSAGE_CONCURRENCY: "2"
+  RECEIPT_CONCURRENCY: "2"
+  DB_POOL_SIZE: "4"
+  DB_URL: jdbc:postgresql://messaging-pg-pooler:5432/messaging
+  KAFKA_BOOTSTRAP: messaging-kafka-kafka-bootstrap:9092
+  KAFKA_TOPIC_REPLICAS: "3"
+  KAFKA_INBOUND_PARTITIONS: "48"
+  KAFKA_DLQ_PARTITIONS: "12"
+  SPRING_KAFKA_ADMIN_AUTO_CREATE: "false"
+  VALKEY_HOST: messaging-valkey
+  VALKEY_PORT: "6379"
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+
+extraEnv:
+  - name: DB_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: messaging-pg-app
+        key: username
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: messaging-pg-app
+        key: password
+
+migrate:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

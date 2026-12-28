@@ -17,7 +17,7 @@ spec:
     initdb:
       database: messaging
       owner: app
-      # The migration Job creates both schemas as the database owner.
+      # Each migration Job creates its own schema as the database owner.
   enableSuperuserAccess: false
 ---
 # PgBouncer in front of the primary so replicas × Hikari (DB_POOL_SIZE=10) stay under max_connections.
@@ -34,5 +34,5 @@ spec:
     poolMode: session
     parameters:
       max_client_conn: "1000"
-      # Two session poolers, up to 12 processors x 10 JDBC connections plus deployment headroom.
+      # Two session poolers, up to 28 application pods x 4 JDBC connections plus deployment headroom.
       default_pool_size: "80"

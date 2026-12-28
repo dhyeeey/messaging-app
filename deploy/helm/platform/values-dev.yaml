@@ -4,7 +4,7 @@ ingress:
   tls:
     enabled: false
 
-processing-service:
+auth-service:
   env:
     AUTH_COOKIE_SECURE: "false"
 

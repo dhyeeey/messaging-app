@@ -42,7 +42,7 @@ services:
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      # Topics are declared in code (processing-service) with explicit partition counts;
+      # Topics are declared by auth-service and chat-worker with explicit partition counts;
       # the broker must never create a topic implicitly with the default single partition.
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     ports:
@@ -86,7 +86,7 @@ services:
     volumes:
       - valkey-ui-data:/data
 
-  # Catches every email processing-service sends (SMTP on 1025) and shows it at http://localhost:8025.
+  # Catches every email auth-service sends (SMTP on 1025) and shows it at http://localhost:8025.
   mailpit:
     image: axllent/mailpit:v1.31.5
     ports:

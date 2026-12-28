@@ -8,7 +8,15 @@ dependencies:
   - name: spring-service
     version: 0.1.0
     repository: "file://../charts/spring-service"
-    alias: processing-service
+    alias: auth-service
+  - name: spring-service
+    version: 0.1.0
+    repository: "file://../charts/spring-service"
+    alias: chat-api
+  - name: spring-service
+    version: 0.1.0
+    repository: "file://../charts/spring-service"
+    alias: chat-worker
   - name: spring-service
     version: 0.1.0
     repository: "file://../charts/spring-service"

@@ -10,7 +10,7 @@ import { usersApi } from "@/lib/api/users";
 import { CONVERSATIONS_QUERY_KEY } from "@/lib/chat/conversations-cache";
 import { useUserDirectory } from "@/lib/store/users";
 
-/** Same minimum as processing-service's {@code GET /users/search}; shorter text returns nothing. */
+/** Same minimum as auth-service's {@code GET /users/search}; shorter text returns nothing. */
 export const PEOPLE_SEARCH_MIN = 2;
 const DEBOUNCE_MS = 250;
 

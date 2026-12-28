@@ -1,14 +1,11 @@
 Messaging platform ({{ .Release.Name }}) in {{ .Release.Namespace }}.
 
 Ingress host: {{ .Values.ingress.host }}
-  /auth /users          → processing-service:8081
-  /conversations /sync  → processing-service:8081
-  /ws                   → ws-gateway:8083  (no sticky sessions)
-  /                     → frontend:3000
+  /auth /users          -> auth-service:8081
+  /conversations /sync  -> chat-api:8082
+  /ws                   -> ws-gateway:8083
+  /                     -> frontend:3000
 
-Apply operator CRs before the first install (Postgres, Kafka, Valkey, secrets):
-  kubectl apply -f deploy/k8s/
-
-One processing-service migration Job applies identity and chat changes before install or upgrade.
-KEDA scales processing-service on CPU and Kafka lag for messages and receipts.
-The frontend and ws-gateway use CPU autoscaling. Each gateway uses its pod name as GATEWAY_ID.
+Auth and chat API migration jobs run before install or upgrade.
+The chat worker consumes Kafka internally. KEDA scales it on CPU and lag.
+The remaining workloads use CPU autoscaling by default.

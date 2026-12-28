@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Liquibase history lives in public. Formatted-SQL changelogs, applied in this order. Never edit an applied changeset. -->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="identity-schema" author="messaging">
+        <sql>CREATE SCHEMA IF NOT EXISTS identity;</sql>
+    </changeSet>
+
+    <include file="sql/0000000001-identity-baseline.sql" relativeToChangelogFile="true"/>
+    <include file="sql/0000000002-user-search.sql" relativeToChangelogFile="true"/>
+</databaseChangeLog>

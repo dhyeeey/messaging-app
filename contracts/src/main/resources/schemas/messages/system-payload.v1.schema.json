@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:messaging:schemas:messages:system-payload:v1",
   "title": "System message payload",
-  "description": "payload of a message with type SYSTEM. Written by processing-service for membership and group changes; it takes a seq like any message so offline members see it in history and sync. senderId of the message equals actorId.",
+  "description": "payload of a message with type SYSTEM. Written by chat-api for membership and group changes; it takes a seq like any message so offline members see it in history and sync. senderId of the message equals actorId.",
   "type": "object",
   "required": ["event", "actorId"],
   "additionalProperties": false,

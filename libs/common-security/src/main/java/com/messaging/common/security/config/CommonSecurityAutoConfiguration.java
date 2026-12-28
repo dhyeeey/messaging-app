@@ -31,7 +31,7 @@ public class CommonSecurityAutoConfiguration {
         return new ValkeySessionDenylist(redis);
     }
 
-    /** Services other than processing-service verify tokens against the JWKS published by processing-service. */
+    /** Services other than auth-service verify tokens against the JWKS published by auth-service. */
     @Bean
     @ConditionalOnMissingBean(JwtDecoder.class)
     @ConditionalOnProperty(prefix = "messaging.security", name = "jwks-uri")
