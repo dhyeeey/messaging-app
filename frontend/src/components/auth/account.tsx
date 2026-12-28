@@ -11,7 +11,6 @@ import { maskContact } from "@/components/code-step";
 import { Alert, Avatar, Button, Card, Spinner } from "@/components/ui";
 import { authApi } from "@/lib/api/auth";
 import { ApiError, errorMessage, getSessionSnapshot } from "@/lib/api/client";
-import type { ChallengeResponse } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/session";
 
 type Editor = "overview" | "profile" | "email" | "phone" | "remove" | "password";
@@ -23,7 +22,6 @@ export function Account() {
   const me = useQuery({ queryKey, queryFn: authApi.me });
   const [editor, setEditor] = useState<Editor>("overview");
   const [draft, setDraft] = useState<Profile>({ username: "", displayName: "" });
-  const [reset, setReset] = useState<ChallengeResponse | null>(null);
   const [error, setError] = useState("");
   const [taken, setTaken] = useState(false);
   const [saved, setSaved] = useState("");
@@ -34,7 +32,6 @@ export function Account() {
     setError("");
     setSaved("");
     setTaken(false);
-    setReset(null);
   }
 
   function done(message: string) {
@@ -109,16 +106,13 @@ export function Account() {
               );
             })}
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Security</h3>
-            <Button variant="secondary" disabled={busy || !email} onClick={() => void run(async () => {
-              if (!email) return;
-              const challenge = await authApi.forgotPassword(email);
-              open("password");
-              setReset(challenge);
-            })}>{busy && <Spinner />} Change password</Button>
+            <Button variant="secondary" disabled={busy || !email} onClick={() => open("password")}>
+              Change password
+            </Button>
           </div>
         )}
-        {editor === "password" && reset && email && (
-          <ResetPassword identifier={email} initial={reset} onBack={cancel} onDone={dropSession} />
+        {editor === "password" && email && (
+          <ResetPassword email={email} onBack={cancel} onDone={dropSession} />
         )}
         {editor === "profile" && (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void run(saveProfile); }}>

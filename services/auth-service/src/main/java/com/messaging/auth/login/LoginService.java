@@ -45,21 +45,15 @@ public class LoginService {
         this.tx = tx;
     }
 
-    /** Every failure gives the same answer, and unknown accounts cost the same time as wrong passwords. */
     public AuthResult login(LoginRequest request) {
-        Identifier identifier;
-        try {
-            identifier = normalizer.usernameOrEmail(request.identifier());
-        } catch (ApiException e) {
-            throw invalidCredentials();
-        }
+        Identifier identifier = normalizer.usernameOrEmail(request.identifier());
         User user = findUser(identifier).filter(User::isActive).orElse(null);
         if (user == null) {
             passwordHasher.burn(request.password());
-            throw invalidCredentials();
+            throw identifier.accountNotFound();
         }
         if (!passwordHasher.matches(request.password(), user.getPasswordHash())) {
-            throw invalidCredentials();
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INCORRECT_PASSWORD", "Incorrect password.");
         }
         OpenedSession opened = tx.execute(status -> sessions.open(user.getId(), request.device().toDeviceInfo()));
         return tokens.issue(user, opened.session(), opened.refreshToken());
@@ -94,10 +88,6 @@ public class LoginService {
         }
         return identities.findByTypeAndValueNormalized(IdentityType.EMAIL, identifier.value())
                 .flatMap(identity -> users.findById(identity.getUserId()));
-    }
-
-    private static ApiException invalidCredentials() {
-        return new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Invalid credentials.");
     }
 
     private static ApiException invalidRefreshToken() {

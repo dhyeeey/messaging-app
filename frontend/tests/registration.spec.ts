@@ -18,6 +18,16 @@ async function service(page: Page, signedIn = false) {
     const body = request.postDataJSON() ?? {};
     requests.push({ path, body });
     const send = (json: unknown, status = 200) => route.fulfill({ status, json });
+    if (path === "/auth/login" || path === "/auth/password/forgot") {
+      if (body.identifier === "missing") {
+        return send({ code: "ACCOUNT_NOT_FOUND", detail: "No account found with that username." }, 404);
+      }
+      if (path === "/auth/login") return send({ code: "INCORRECT_PASSWORD", detail: "Incorrect password." }, 401);
+    }
+    if (path === "/auth/password/reset") {
+      if (body.code === "999999") return send({ code: "CODE_EXPIRED", detail: "Code expired." }, 400);
+      return route.fulfill({ status: 204 });
+    }
     if (path === "/auth/refresh") return signedIn ? send(session) : send({}, 401);
     if (path === "/auth/register/username") return send(body.username !== "taken");
     if (path === "/auth/register") {
@@ -37,7 +47,8 @@ async function service(page: Page, signedIn = false) {
       return send({});
     }
     if (path === "/auth/identities/phone") pending = body.phone;
-    return send({ challengeId: String(++sequence), expiresAt: new Date(Date.now() + 600000).toISOString() });
+    const now = await page.evaluate(() => Date.now());
+    return send({ challengeId: String(++sequence), expiresAt: new Date(now + 600000).toISOString() });
   });
   return requests;
 }
@@ -137,15 +148,71 @@ test("resend replaces the challenge and a pending phone can still be skipped", a
   await expect(page).toHaveURL(/\/chats$/);
 });
 
+test("login distinguishes unknown accounts from wrong passwords", async ({ page }) => {
+  await service(page);
+  await page.goto("/login");
+  await page.getByLabel("Username or email").fill("missing");
+  await page.getByLabel("Password", { exact: true }).fill("wrong");
+  await button(page, "Log in").click();
+  await expect(page.getByText("No account found with that username.")).toBeVisible();
+  await page.getByLabel("Username or email").fill("test_user");
+  await button(page, "Log in").click();
+  await expect(page.getByText("Incorrect password.")).toBeVisible();
+});
+
 test("password recovery waits for a password and explicit confirmation", async ({ page }) => {
   const requests = await service(page);
   await page.goto("/forgot-password");
+  await page.getByLabel("Username or email").fill("missing");
+  await expect(button(page, "Send code")).toBeDisabled();
+  await page.getByLabel("Password", { exact: true }).fill("New example passphrase");
+  expect(requests.some((r) => r.path === "/auth/password/forgot")).toBe(false);
+  await button(page, "Send code").click();
+  await expect(page.getByText("No account found with that username.")).toBeVisible();
+  await expect(code(page)).toHaveCount(0);
   await page.getByLabel("Username or email").fill("signup@example.test");
   await button(page, "Send code").click();
   await code(page).fill("123456");
+  expect(requests.filter((r) => r.path === "/auth/password/forgot").at(-1)?.body)
+    .toEqual({ identifier: "signup@example.test" });
   expect(requests.some((r) => r.path === "/auth/password/reset")).toBe(false);
-  await page.getByLabel("Password", { exact: true }).fill("New example passphrase");
   await button(page, "Change password").click();
   await expect(page.getByText(/Password updated/)).toBeVisible();
-  expect(requests.find((r) => r.path === "/auth/password/reset")?.body.challengeId).toBe("1");
+  expect(requests.find((r) => r.path === "/auth/password/reset")?.body)
+    .toEqual({ challengeId: "1", code: "123456", newPassword: "New example passphrase" });
+});
+
+test("idle expiry blocks submission and resend keeps the password", async ({ page }) => {
+  await page.clock.install();
+  const requests = await service(page);
+  await page.goto("/forgot-password");
+  await page.getByLabel("Username or email").fill("test_user");
+  await page.getByLabel("Password", { exact: true }).fill("New example passphrase");
+  await button(page, "Send code").click();
+  await code(page).fill("123456");
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.clock.fastForward(610_000);
+  await expect(page.getByText(/Code expired/)).toBeVisible();
+  await expect(button(page, "Change password")).toBeDisabled();
+  await button(page, "Resend code").click();
+  await expect(code(page)).toHaveValue("");
+  await code(page).fill("123456");
+  await button(page, "Change password").click();
+  await expect(page.getByText(/Password updated/)).toBeVisible();
+  expect(requests.find((r) => r.path === "/auth/password/reset")?.body)
+    .toMatchObject({ challengeId: "2", newPassword: "New example passphrase" });
+});
+
+test("settings also requests the code after password choice and honors server expiry", async ({ page }) => {
+  const requests = await service(page, true);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /^Account/ }).click();
+  await button(page, "Change password").click();
+  await page.getByLabel("Password", { exact: true }).fill("New example passphrase");
+  expect(requests.some((r) => r.path === "/auth/password/forgot")).toBe(false);
+  await button(page, "Send code").click();
+  await code(page).fill("999999");
+  await button(page, "Change password").click();
+  await expect(page.getByText(/Code expired/)).toBeVisible();
+  await expect(button(page, "Change password")).toBeDisabled();
 });
